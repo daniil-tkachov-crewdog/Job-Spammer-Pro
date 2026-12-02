@@ -1,0 +1,39 @@
+// Root UI layout: active screen on top, bottom navigation bar below.
+// All screens stay mounted (just hidden) so form data and the browser page survive tab switches.
+import { useState } from 'react'
+import BottomNav, { type ScreenId } from './components/BottomNav'
+import DashboardScreen from './features/dashboard/DashboardScreen'
+import LogsScreen from './features/logs/LogsScreen'
+import BrowserScreen from './features/browser/BrowserScreen'
+import CVScreen from './features/cv/CVScreen'
+import AccountScreen from './features/account/AccountScreen'
+import SettingsScreen from './features/settings/SettingsScreen'
+
+const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
+  dashboard: DashboardScreen,
+  logs: LogsScreen,
+  browser: BrowserScreen,
+  cv: CVScreen,
+  account: AccountScreen,
+  settings: SettingsScreen
+}
+
+export default function App() {
+  const [active, setActive] = useState<ScreenId>('dashboard')
+
+  return (
+    <div className="flex h-full flex-col">
+      <main className="relative min-h-0 flex-1">
+        {(Object.keys(SCREENS) as ScreenId[]).map((id) => {
+          const Screen = SCREENS[id]
+          return (
+            <section key={id} className={id === active ? 'absolute inset-0 overflow-auto' : 'hidden'}>
+              <Screen />
+            </section>
+          )
+        })}
+      </main>
+      <BottomNav active={active} onChange={setActive} />
+    </div>
+  )
+}

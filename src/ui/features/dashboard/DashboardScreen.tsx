@@ -1,0 +1,41 @@
+// Dashboard screen: search criteria form (job title, location, companies, job type, seniority) + workflow controls.
+import { useState } from 'react'
+import TextField from '../../components/TextField'
+import MultiSelect from '../../components/MultiSelect'
+import ScreenHeader from '../../components/ScreenHeader'
+import CompanyInput from './CompanyInput'
+import WorkflowControls from './WorkflowControls'
+import { JOB_TYPE_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
+import type { SearchCriteria } from '../../../shared/types'
+
+const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [] }
+
+export default function DashboardScreen() {
+  const [criteria, setCriteria] = useState<SearchCriteria>(EMPTY)
+  const set = <K extends keyof SearchCriteria>(key: K, value: SearchCriteria[K]) =>
+    setCriteria((c) => ({ ...c, [key]: value }))
+
+  const isValid = criteria.jobTitle.trim() !== '' && criteria.location.trim() !== ''
+
+  return (
+    <div className="mx-auto max-w-3xl p-8">
+      <ScreenHeader title="Dashboard" subtitle="Tell the app what to look for, then press Start." />
+
+      <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">
+        <div className="grid grid-cols-2 gap-4">
+          <TextField label="Job title" required value={criteria.jobTitle} onChange={(v) => set('jobTitle', v)} placeholder="e.g. Frontend Developer" />
+          <TextField label="Location" required value={criteria.location} onChange={(v) => set('location', v)} placeholder="e.g. London, UK" />
+        </div>
+
+        <CompanyInput companies={criteria.companies} onChange={(v) => set('companies', v)} />
+
+        <div className="grid grid-cols-2 gap-4">
+          <MultiSelect label="Job type" options={JOB_TYPE_OPTIONS} value={criteria.jobTypes} onChange={(v) => set('jobTypes', v)} />
+          <MultiSelect label="Seniority level" options={SENIORITY_OPTIONS} value={criteria.seniority} onChange={(v) => set('seniority', v)} />
+        </div>
+      </div>
+
+      <WorkflowControls criteria={criteria} canStart={isValid} />
+    </div>
+  )
+}

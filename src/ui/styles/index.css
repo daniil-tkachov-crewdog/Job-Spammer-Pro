@@ -1,0 +1,30 @@
+/* Global styles: Tailwind import + app color theme tokens (dark theme). */
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0b0f17;
+  --color-surface: #131a26;
+  --color-surface-2: #1b2433;
+  --color-border: #263044;
+  --color-text: #e6eaf2;
+  --color-muted: #8a95a8;
+  --color-accent: #6366f1;
+  --color-accent-hover: #4f52d9;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

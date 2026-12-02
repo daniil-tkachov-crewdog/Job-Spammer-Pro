@@ -1,0 +1,13 @@
+# Packaging config: turns the built app (out/) into a Windows installer in /release.
+appId: com.jobspammerpro.app
+productName: Job Spammer Pro
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
