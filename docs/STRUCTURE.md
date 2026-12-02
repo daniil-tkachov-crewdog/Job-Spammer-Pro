@@ -37,6 +37,7 @@ src/ui/               Design only
   hooks/useApi.ts     React hooks over window.api
   styles/index.css    Tailwind + theme colors
   features/
+    loading/          Startup loading screen
     dashboard/        Search form + workflow controls
     logs/             Live log list
     browser/          Embedded browser + address bar + action banner

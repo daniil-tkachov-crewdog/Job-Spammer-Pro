@@ -1,6 +1,6 @@
 // Root UI layout: active screen on top, bottom navigation bar below.
 // All screens stay mounted (just hidden) so form data and the browser page survive tab switches.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import BottomNav, { type ScreenId } from './components/BottomNav'
 import DashboardScreen from './features/dashboard/DashboardScreen'
 import LogsScreen from './features/logs/LogsScreen'
@@ -8,6 +8,9 @@ import BrowserScreen from './features/browser/BrowserScreen'
 import CVScreen from './features/cv/CVScreen'
 import AccountScreen from './features/account/AccountScreen'
 import SettingsScreen from './features/settings/SettingsScreen'
+import LoadingScreen from './features/loading/LoadingScreen'
+
+const LOADING_MS = 2000
 
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   dashboard: DashboardScreen,
@@ -20,6 +23,14 @@ const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
 
 export default function App() {
   const [active, setActive] = useState<ScreenId>('dashboard')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), LOADING_MS)
+    return () => clearTimeout(t)
+  }, [])
+
+  if (loading) return <LoadingScreen />
 
   return (
     <div className="flex h-full flex-col">

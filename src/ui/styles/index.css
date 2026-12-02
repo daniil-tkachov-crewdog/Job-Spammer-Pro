@@ -28,3 +28,16 @@ body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Loading screen bar: fills left to right once. */
+.loading-bar {
+  width: 0;
+  box-shadow: 0 0 12px var(--color-accent);
+  animation: loading-fill 1.8s ease-in-out forwards;
+}
+
+@keyframes loading-fill {
+  to {
+    width: 100%;
+  }
+}
