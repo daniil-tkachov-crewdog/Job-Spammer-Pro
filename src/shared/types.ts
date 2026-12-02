@@ -5,6 +5,8 @@ export type JobType = 'full-time' | 'part-time' | 'remote' | 'on-site' | 'hybrid
 
 export type Seniority = 'trainee' | 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
 
+export type JobSource = 'companies' | 'job-boards' | 'agencies'
+
 /** What the user wants to search for (Dashboard form). */
 export interface SearchCriteria {
   jobTitle: string

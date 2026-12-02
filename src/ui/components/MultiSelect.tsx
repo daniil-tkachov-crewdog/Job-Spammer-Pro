@@ -5,6 +5,7 @@ import { Check, ChevronDown } from 'lucide-react'
 interface Option<T extends string> {
   value: T
   label: string
+  disabled?: boolean
 }
 
 interface Props<T extends string> {
@@ -13,9 +14,10 @@ interface Props<T extends string> {
   value: T[]
   onChange: (value: T[]) => void
   placeholder?: string
+  optional?: boolean
 }
 
-export default function MultiSelect<T extends string>({ label, options, value, onChange, placeholder = 'Any' }: Props<T>) {
+export default function MultiSelect<T extends string>({ label, options, value, onChange, placeholder = 'Any', optional = true }: Props<T>) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -31,7 +33,7 @@ export default function MultiSelect<T extends string>({ label, options, value, o
   return (
     <div className="flex flex-col gap-1.5" ref={ref}>
       <span className="text-sm text-muted">
-        {label} <span className="text-xs">(optional)</span>
+        {label} {optional && <span className="text-xs">(optional)</span>}
       </span>
       <div className="relative">
         <button
@@ -50,8 +52,9 @@ export default function MultiSelect<T extends string>({ label, options, value, o
                 <li key={o.value}>
                   <button
                     type="button"
+                    disabled={o.disabled}
                     onClick={() => toggle(o.value)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <span
                       className={`flex h-4 w-4 items-center justify-center rounded border ${

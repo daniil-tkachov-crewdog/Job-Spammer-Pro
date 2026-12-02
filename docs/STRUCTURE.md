@@ -43,7 +43,7 @@ src/ui/               Design only
     browser/          Embedded browser + address bar + action banner
     cv/               CV profile form
     account/          Coming soon
-    settings/         Coming soon
+    settings/         Settings menu + Workflow screen (flow overview + settings)
 ```
 
 ## Adding a new feature
