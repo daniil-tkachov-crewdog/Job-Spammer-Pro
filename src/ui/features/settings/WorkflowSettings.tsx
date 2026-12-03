@@ -7,15 +7,16 @@ import MultiSelect from '../../components/MultiSelect'
 import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import EntryDataSettings from './EntryDataSettings'
+import TextSettingEditor from './TextSettingEditor'
 import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
-import { SEARCH_QUERY_TEMPLATE } from '../../../shared/searchQuery'
 import type { JobSource } from '../../../shared/types'
 
 const ENTRY_DATA_STEP = 'Get the entry data'
+const JOB_SOURCES_STEP = 'Identify job sources'
 
 const SEARCH_STEPS = [
   ENTRY_DATA_STEP,
-  'Identify job sources',
+  JOB_SOURCES_STEP,
   'Run web search query',
   'Analyse the search results and identify advertised job adverts',
   'Save the job advert pages found and proved relevant'
@@ -84,7 +85,19 @@ function StepList({ steps, onOpenSettings }: { steps: string[]; onOpenSettings: 
 function StepSettingsModal({ step, onClose }: { step: string; onClose: () => void }) {
   return (
     <Modal title={step} onClose={onClose}>
-      {step === ENTRY_DATA_STEP ? <EntryDataSettings onSaved={onClose} /> : <p className="text-sm text-muted">No settings yet.</p>}
+      {step === ENTRY_DATA_STEP ? (
+        <EntryDataSettings onSaved={onClose} />
+      ) : step === JOB_SOURCES_STEP ? (
+        <TextSettingEditor
+          setting="jobSourcesPrompt"
+          label="AI prompt"
+          hint="Prompt the AI uses to pick the companies to search. {X} placeholders are filled from the Dashboard; {COMPANY_COUNT} is the number of companies."
+          rows={10}
+          onSaved={onClose}
+        />
+      ) : (
+        <p className="text-sm text-muted">No settings yet.</p>
+      )}
     </Modal>
   )
 }
@@ -118,12 +131,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
                 onChange={setSources}
                 placeholder="Select sources"
               />
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm text-muted">Google search query</span>
-                <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-black/40 px-4 py-3 font-mono text-xs leading-relaxed text-text">
-                  <code>{SEARCH_QUERY_TEMPLATE}</code>
-                </pre>
-              </div>
+              <TextSettingEditor setting="searchQuery" label="Google search query" rows={4} code />
             </div>
           </SubBlock>
           <SubBlock title="Search Flow">

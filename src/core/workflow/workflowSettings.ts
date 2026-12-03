@@ -1,6 +1,9 @@
 // Saves and loads the per-step settings of the workflow (Settings → Workflow → step settings pop-ups).
-// Currently: "Get the entry data" — which Dashboard fields are used in the job search.
-import type { EntryDataSettings } from '../../shared/types'
+// "Get the entry data": which Dashboard fields are used in the job search.
+// Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
+import type { EntryDataSettings, WorkflowTextSetting } from '../../shared/types'
+import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
+import { JOB_SOURCES_PROMPT_TEMPLATE } from '../../shared/prompts'
 import { ENTRY_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -10,7 +13,21 @@ const ENTRY_DATA_KEY = 'workflow-entry-data'
 /** Default: every field is used. */
 const DEFAULT_ENTRY_DATA = Object.fromEntries(ENTRY_FIELD_OPTIONS.map((o) => [o.value, true])) as EntryDataSettings
 
+const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: string }> = {
+  searchQuery: { key: 'workflow-search-query', label: 'Google search query', default: SEARCH_QUERY_TEMPLATE },
+  jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE }
+}
+
 export const workflowSettings = {
+  async loadText(k: WorkflowTextSetting): Promise<string> {
+    return (await localStore.read<string>(TEXT[k].key)) ?? TEXT[k].default
+  },
+
+  async saveText(k: WorkflowTextSetting, value: string): Promise<void> {
+    await localStore.write(TEXT[k].key, value)
+    logStore.add('system', `Workflow settings saved: ${TEXT[k].label}`, value)
+  },
+
   async loadEntryData(): Promise<EntryDataSettings> {
     return { ...DEFAULT_ENTRY_DATA, ...(await localStore.read<Partial<EntryDataSettings>>(ENTRY_DATA_KEY)) }
   },

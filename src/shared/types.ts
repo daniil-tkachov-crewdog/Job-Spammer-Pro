@@ -14,10 +14,15 @@ export interface SearchCriteria {
   companies: string[]
   jobTypes: JobType[]
   seniority: Seniority[]
+  /** How many companies the AI should find in the "Identify job sources" step. */
+  companyCount: number
 }
 
 /** Dashboard fields the user can include in / exclude from the job search. */
-export type EntryField = keyof SearchCriteria
+export type EntryField = Exclude<keyof SearchCriteria, 'companyCount'>
+
+/** Editable text settings of workflow steps. */
+export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt'
 
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>
@@ -53,6 +58,10 @@ export interface AiConnectorInfo {
   maskedKey: string
   status: AiConnectionStatus
   message?: string
+  /** Selected OpenAI model id ('' = none chosen yet). */
+  model: string
+  /** Model ids available for the saved key (empty until the connection is checked). */
+  models: string[]
 }
 
 /** The API exposed to the UI by the preload bridge as `window.api`. */
@@ -80,11 +89,13 @@ export interface Api {
   workflowSettings: {
     loadEntryData(): Promise<EntryDataSettings>
     saveEntryData(settings: EntryDataSettings): Promise<void>
+    loadText(key: WorkflowTextSetting): Promise<string>
+    saveText(key: WorkflowTextSetting, value: string): Promise<void>
   }
   ai: {
     get(): Promise<AiConnectorInfo>
-    /** `apiKey` empty = keep the saved key and only update the name / re-test. */
-    save(keyName: string, apiKey: string): Promise<AiConnectorInfo>
+    /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
+    save(keyName: string, apiKey: string, model: string): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
   }
 }

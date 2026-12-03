@@ -1,0 +1,40 @@
+// Number of companies the AI should find ("Identify job sources" step), with a "?" hover tip on the recommended amount.
+import { HelpCircle } from 'lucide-react'
+
+const MIN = 1
+const MAX = 100
+
+const TIP =
+  'Recommended: 10–20. Each company is one Google search. Fewer than 10 can miss good employers; more than 25 adds weaker matches, more searches and higher AI cost.'
+
+interface Props {
+  value: number
+  onChange: (value: number) => void
+}
+
+export default function CompanyCountField({ value, onChange }: Props) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex items-center gap-1.5 text-sm text-muted">
+        Number of companies <span className="text-danger">*</span>
+        <span className="group relative inline-flex">
+          <HelpCircle size={14} className="cursor-help" />
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+          >
+            {TIP}
+          </span>
+        </span>
+      </span>
+      <input
+        type="number"
+        min={MIN}
+        max={MAX}
+        value={value || ''}
+        onChange={(e) => onChange(Math.min(MAX, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+        className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+      />
+    </label>
+  )
+}

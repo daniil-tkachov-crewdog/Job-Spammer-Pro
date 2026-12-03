@@ -4,12 +4,13 @@ import TextField from '../../components/TextField'
 import MultiSelect from '../../components/MultiSelect'
 import ScreenHeader from '../../components/ScreenHeader'
 import CompanyInput from './CompanyInput'
+import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
 import { JOB_TYPE_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
 import type { SearchCriteria } from '../../../shared/types'
 import { api } from '../../hooks/useApi'
 
-const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [] }
+const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [], companyCount: 10 }
 
 export default function DashboardScreen() {
   const [criteria, setCriteria] = useState<SearchCriteria>(EMPTY)
@@ -30,7 +31,7 @@ export default function DashboardScreen() {
     return () => clearTimeout(t)
   }, [criteria])
 
-  const isValid = criteria.jobTitle.trim() !== '' && criteria.location.trim() !== ''
+  const isValid = criteria.jobTitle.trim() !== '' && criteria.location.trim() !== '' && criteria.companyCount >= 1
 
   return (
     <div className="mx-auto max-w-3xl p-8">
@@ -43,6 +44,10 @@ export default function DashboardScreen() {
         </div>
 
         <CompanyInput companies={criteria.companies} onChange={(v) => set('companies', v)} />
+
+        <div className="grid grid-cols-2 gap-4">
+          <CompanyCountField value={criteria.companyCount} onChange={(v) => set('companyCount', v)} />
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <MultiSelect label="Job type" options={JOB_TYPE_OPTIONS} value={criteria.jobTypes} onChange={(v) => set('jobTypes', v)} />

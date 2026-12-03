@@ -32,11 +32,13 @@ const api: Api = {
   },
   workflowSettings: {
     loadEntryData: () => ipcRenderer.invoke(IPC.entryDataLoad),
-    saveEntryData: (settings) => ipcRenderer.invoke(IPC.entryDataSave, settings)
+    saveEntryData: (settings) => ipcRenderer.invoke(IPC.entryDataSave, settings),
+    loadText: (key) => ipcRenderer.invoke(IPC.textSettingLoad, key),
+    saveText: (key, value) => ipcRenderer.invoke(IPC.textSettingSave, key, value)
   },
   ai: {
     get: () => ipcRenderer.invoke(IPC.aiGet),
-    save: (keyName, apiKey) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey),
+    save: (keyName, apiKey, model) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey, model),
     onStatus: (cb) => subscribe<AiConnectorInfo>(IPC.aiStatusChanged, cb)
   }
 }

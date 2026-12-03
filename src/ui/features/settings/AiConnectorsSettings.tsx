@@ -1,4 +1,4 @@
-// AI connectors screen: OpenAI key name + API key, Save button and a connection status dot.
+// AI connectors screen: OpenAI key name + API key, model picker (loaded once the key connects), Save button and status dot.
 // The key is stored encrypted by the core; the UI only sees a masked version.
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Save } from 'lucide-react'
@@ -20,19 +20,28 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
   const [info, setInfo] = useAiConnector()
   const [keyName, setKeyName] = useState('')
   const [apiKey, setApiKey] = useState('')
+  const [model, setModel] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (info && !keyName) setKeyName(info.keyName)
   }, [info?.keyName]) // prefill the name once it arrives from core
 
+  useEffect(() => {
+    if (info && !model) setModel(info.model)
+  }, [info?.model]) // prefill the saved model once it arrives from core
+
   const hasSavedKey = !!info?.maskedKey
-  const canSave = !saving && (apiKey.trim() !== '' || (hasSavedKey && keyName.trim() !== info?.keyName))
+  const changed = keyName.trim() !== info?.keyName || model !== info?.model
+  const canSave = !saving && (apiKey.trim() !== '' || (hasSavedKey && changed))
+  const models = info?.models ?? []
+  // Keep the saved model visible even if it is not in the loaded list.
+  const modelOptions = model && !models.includes(model) ? [model, ...models] : models
 
   const save = async () => {
     setSaving(true)
     try {
-      setInfo(await api.ai.save(keyName, apiKey))
+      setInfo(await api.ai.save(keyName, apiKey, model))
       setApiKey('')
     } finally {
       setSaving(false)
@@ -73,6 +82,27 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
           placeholder={hasSavedKey ? `Saved: ${info?.maskedKey} — paste a new key to replace` : 'sk-...'}
         />
         {info?.message && <p className="text-xs text-muted">{info.message}</p>}
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm text-muted">
+            AI model <span className="text-danger">*</span>
+          </span>
+          <select
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            disabled={modelOptions.length === 0}
+            className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent disabled:opacity-50"
+          >
+            <option value="">
+              {modelOptions.length ? 'Select a model' : info?.status === 'checking' ? 'Loading models…' : 'Connect a key to load models'}
+            </option>
+            {modelOptions.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="flex justify-end">
           <Button icon={<Save size={16} />} disabled={!canSave} onClick={save} className="px-8">

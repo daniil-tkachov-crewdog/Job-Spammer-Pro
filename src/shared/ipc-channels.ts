@@ -16,6 +16,8 @@ export const IPC = {
   dashboardSave: 'dashboard:save',
   entryDataLoad: 'workflow-settings:entry-data:load',
   entryDataSave: 'workflow-settings:entry-data:save',
+  textSettingLoad: 'workflow-settings:text:load',
+  textSettingSave: 'workflow-settings:text:save',
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed' // main → UI event
