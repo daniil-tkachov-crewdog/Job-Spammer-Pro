@@ -1,6 +1,6 @@
 // One log row: time, colored type badge + icon, message, optional details and — for timed tasks — a live duration.
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Brain, Timer, Database, FileText, Info, Link2, Search, Sparkles, XCircle, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Brain, Timer, Database, FileText, Info, Link2, MousePointerClick, Search, Sparkles, XCircle, type LucideIcon } from 'lucide-react'
 import type { LogEntry, LogType, TaskOutcome } from '../../../shared/types'
 
 const TYPE_STYLE: Record<LogType, { label: string; icon: LucideIcon; color: string }> = {
@@ -12,6 +12,7 @@ const TYPE_STYLE: Record<LogType, { label: string; icon: LucideIcon; color: stri
   'ai-match': { label: 'AI match', icon: Brain, color: 'text-fuchsia-400' },
   cv: { label: 'CV used', icon: FileText, color: 'text-success' },
   'action-required': { label: 'Action required', icon: AlertTriangle, color: 'text-warning' },
+  apply: { label: 'Apply', icon: MousePointerClick, color: 'text-orange-400' },
   error: { label: 'Error', icon: XCircle, color: 'text-danger' }
 }
 

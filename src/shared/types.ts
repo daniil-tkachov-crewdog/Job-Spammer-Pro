@@ -52,7 +52,7 @@ export type CandidateDataSettings = Record<CandidateField, boolean>
 
 export type WorkflowStatus = 'idle' | 'running' | 'paused'
 
-export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai' | 'ai-match' | 'cv' | 'action-required' | 'error'
+export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai' | 'ai-match' | 'cv' | 'action-required' | 'apply' | 'error'
 
 export type TaskOutcome = 'done' | 'failed' | 'stopped' | 'interrupted'
 
@@ -215,6 +215,8 @@ export interface Api {
   browser: {
     /** Message while the user must act in the Browser tab (captcha etc.), null when done. */
     onActionRequired(cb: (message: string | null) => void): () => void
+    /** The user finished the required action ("Done" in the banner). */
+    confirmAction(): Promise<void>
   }
   ai: {
     get(): Promise<AiConnectorInfo>

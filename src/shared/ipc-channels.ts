@@ -32,6 +32,7 @@ export const IPC = {
   pdfCvSave: 'workflow-settings:pdf-cv:save',
   pickFolder: 'dialog:pick-folder',
   browserActionRequired: 'browser:action-required', // main → UI event
+  browserActionDone: 'browser:action-done',
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed' // main → UI event

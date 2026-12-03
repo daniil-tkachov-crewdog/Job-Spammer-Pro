@@ -64,6 +64,10 @@ export function registerIpc(win: BrowserWindow): void {
     const r = parent ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : r.filePaths[0] ?? null
   })
+  ipcMain.handle(IPC.browserActionDone, () => {
+    browserController.confirmUserAction()
+    logStore.add('system', 'User clicked Done in the Browser tab')
+  })
   ipcMain.handle(IPC.aiGet, () => aiSettings.get())
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
     aiSettings.save(name, key, model, webSearch)

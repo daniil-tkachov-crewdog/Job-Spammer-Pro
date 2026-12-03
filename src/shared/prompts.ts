@@ -88,3 +88,62 @@ Return ONLY JSON, no other text, with this exact shape:
   "certifications": ["string"],
   "languages": [{ "language": "string", "level": "string" }]
 }`
+
+/**
+ * Application process ("Fill up the forms", "Upload CV file", "Finish application process"). Sent once per form page.
+ * {JOB_URL} — the job advert being applied to
+ * {CANDIDATE_DATA} — JSON of the CV tab fields ticked in "Get candidate's data"
+ * {PERSONAL_INFO} — JSON of the Personal Information fields ticked in "Fill up the forms"
+ * {CV_FILE} — file name of the customised CV PDF, or "none"
+ * {PAGE} — URL, title, headings, error messages and the start of the page text
+ * {FIELDS} — the form fields and buttons on the page, one per line, each with an id
+ * {HISTORY} — actions already done on earlier pages of this application
+ * {TODAY} — today's date (YYYY-MM-DD)
+ */
+export const APPLY_FORM_PROMPT_TEMPLATE = `You are filling in an online job application form for the candidate, one page at a time.
+Job advert: {JOB_URL}
+Today: {TODAY}
+
+Candidate data (CV tab, JSON):
+{CANDIDATE_DATA}
+
+Personal information for application questions (JSON; a missing field means it must not be used):
+{PERSONAL_INFO}
+
+CV file available for upload: {CV_FILE}
+
+Actions already done on earlier pages:
+{HISTORY}
+
+Current page:
+{PAGE}
+
+Form fields and buttons on the page (id | kind | label | details):
+{FIELDS}
+
+Rules:
+- Fill every required field and every field you can answer truthfully from the data above. Leave optional fields empty if the data has no answer.
+- Never invent contact details, dates, qualifications or employers. For a question the data does not answer,
+  pick the most neutral option ("Prefer not to say" / "I do not wish to answer") if there is one; otherwise leave it.
+- Personal / diversity questions: answer only from the personal information above; if a field is missing, choose "Prefer not to say" if offered.
+- Yes/No eligibility questions (right to work, sponsorship, notice period, salary): answer only if the data clearly says; otherwise leave them and set status "needs_user".
+- Upload the CV into the CV/resume upload field with "upload_cv". Do not upload it into cover letter or other fields.
+- Accept required privacy / terms checkboxes.
+- Custom dropdowns: "click" the field to open it; its options appear on the next page read.
+- Skip fields that already hold the right value.
+- End the actions with ONE "click" on the button that moves the application forward (Apply, Next, Continue, Review, Submit).
+  Nothing may come after that click.
+- If the page asks to log in, create an account, or solve a captcha, return status "needs_user".
+- If the page confirms the application was sent (thank you / application received), return status "submitted" with no actions.
+- If this is not an application page and there is no way forward, return status "cannot_apply".
+
+Return only JSON, no other text:
+{"status": "continue" | "submitted" | "needs_user" | "cannot_apply",
+ "note": "one short sentence about this page",
+ "actions": [
+  {"type": "fill", "id": "e1", "value": "text"},
+  {"type": "select", "id": "e2", "value": "visible option text"},
+  {"type": "check", "id": "e3", "value": true},
+  {"type": "upload_cv", "id": "e4"},
+  {"type": "click", "id": "e5"}
+ ]}`

@@ -54,7 +54,8 @@ const api: Api = {
     pickFolder: () => ipcRenderer.invoke(IPC.pickFolder)
   },
   browser: {
-    onActionRequired: (cb) => subscribe<string | null>(IPC.browserActionRequired, cb)
+    onActionRequired: (cb) => subscribe<string | null>(IPC.browserActionRequired, cb),
+    confirmAction: () => ipcRenderer.invoke(IPC.browserActionDone)
   },
   ai: {
     get: () => ipcRenderer.invoke(IPC.aiGet),
