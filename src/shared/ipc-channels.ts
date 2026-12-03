@@ -13,6 +13,8 @@ export const IPC = {
   logsUpdate: 'logs:update', // main → UI event
   cvLoad: 'cv:load',
   cvSave: 'cv:save',
+  personalInfoLoad: 'personal-info:load',
+  personalInfoSave: 'personal-info:save',
   dashboardLoad: 'dashboard:load',
   dashboardSave: 'dashboard:save',
   entryDataLoad: 'workflow-settings:entry-data:load',

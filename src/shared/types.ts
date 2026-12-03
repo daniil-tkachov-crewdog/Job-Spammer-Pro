@@ -47,6 +47,23 @@ export interface LogEntry {
   outcome?: TaskOutcome
 }
 
+/** Answers to personal / diversity questions in application forms (Account → Personal Information). */
+export interface PersonalInfo {
+  gender: string
+  genderSameAsBirth: string
+  pronouns: string
+  sexuality: string
+  nationality: string
+  ethnicity: string
+  age: string
+  religion: string
+  maritalStatus: string
+  disability: string
+  veteranStatus: string
+  caringResponsibilities: string
+  socioEconomicBackground: string
+}
+
 /** Where generated CV PDFs are saved: the app's own folder or a folder the user picked. */
 export type CvStorage = 'app' | 'custom'
 
@@ -127,6 +144,10 @@ export interface Api {
   cv: {
     load(): Promise<CVProfile | null>
     save(profile: CVProfile): Promise<void>
+  }
+  personalInfo: {
+    load(): Promise<Partial<PersonalInfo> | null>
+    save(info: PersonalInfo): Promise<void>
   }
   dashboard: {
     load(): Promise<SearchCriteria | null>

@@ -27,6 +27,10 @@ const api: Api = {
     load: () => ipcRenderer.invoke(IPC.cvLoad),
     save: (profile) => ipcRenderer.invoke(IPC.cvSave, profile)
   },
+  personalInfo: {
+    load: () => ipcRenderer.invoke(IPC.personalInfoLoad),
+    save: (info) => ipcRenderer.invoke(IPC.personalInfoSave, info)
+  },
   dashboard: {
     load: () => ipcRenderer.invoke(IPC.dashboardLoad),
     save: (criteria) => ipcRenderer.invoke(IPC.dashboardSave, criteria)

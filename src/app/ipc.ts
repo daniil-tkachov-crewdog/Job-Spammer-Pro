@@ -2,10 +2,11 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CVProfile, EntryDataSettings, PdfCvSettings, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CVProfile, EntryDataSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
+import { personalInfoStore } from '../core/account/personalInfoStore'
 import { dashboardStore } from '../core/workflow/dashboardStore'
 import { aiSettings } from '../core/ai/aiSettings'
 import { workflowSettings } from '../core/workflow/workflowSettings'
@@ -35,6 +36,11 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.cvSave, async (_e, p: CVProfile) => {
     await cvStore.save(p)
     logStore.add('data', 'CV profile saved')
+  })
+  ipcMain.handle(IPC.personalInfoLoad, () => personalInfoStore.load())
+  ipcMain.handle(IPC.personalInfoSave, async (_e, i: PersonalInfo) => {
+    await personalInfoStore.save(i)
+    logStore.add('data', 'Personal information saved')
   })
   ipcMain.handle(IPC.dashboardLoad, () => dashboardStore.load())
   ipcMain.handle(IPC.dashboardSave, (_e, c: SearchCriteria) => dashboardStore.save(c))
