@@ -47,6 +47,22 @@ export interface LogEntry {
   outcome?: TaskOutcome
 }
 
+/** Where generated CV PDFs are saved: the app's own folder or a folder the user picked. */
+export type CvStorage = 'app' | 'custom'
+
+/** How long generated CVs are kept. */
+export type CvRetention = 'after-application' | '7d' | '14d' | '30d' | '3m' | '6m'
+
+/** Settings of the "Generate PDF customised CV" workflow step. */
+export interface PdfCvSettings {
+  storage: CvStorage
+  /** Folder path, used when storage is 'custom'. */
+  folder: string
+  /** Add a unique ID to the file name: "Fullname-ID.pdf". */
+  idGeneration: boolean
+  retention: CvRetention
+}
+
 /** User profile used to generate CVs (CV screen). */
 export interface CVProfile {
   name: string
@@ -121,6 +137,10 @@ export interface Api {
     saveEntryData(settings: EntryDataSettings): Promise<void>
     loadText(key: WorkflowTextSetting): Promise<string>
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
+    loadPdfCv(): Promise<PdfCvSettings>
+    savePdfCv(settings: PdfCvSettings): Promise<void>
+    /** Opens the OS folder picker; resolves to the chosen path or null if cancelled. */
+    pickFolder(): Promise<string | null>
   }
   browser: {
     /** Message while the user must act in the Browser tab (captcha etc.), null when done. */

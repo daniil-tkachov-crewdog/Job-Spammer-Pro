@@ -19,6 +19,9 @@ export const IPC = {
   entryDataSave: 'workflow-settings:entry-data:save',
   textSettingLoad: 'workflow-settings:text:load',
   textSettingSave: 'workflow-settings:text:save',
+  pdfCvLoad: 'workflow-settings:pdf-cv:load',
+  pdfCvSave: 'workflow-settings:pdf-cv:save',
+  pickFolder: 'dialog:pick-folder',
   browserActionRequired: 'browser:action-required', // main → UI event
   aiGet: 'ai:get',
   aiSave: 'ai:save',

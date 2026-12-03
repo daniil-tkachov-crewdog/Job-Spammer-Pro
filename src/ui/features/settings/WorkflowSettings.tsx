@@ -7,6 +7,7 @@ import MultiSelect from '../../components/MultiSelect'
 import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import EntryDataSettings from './EntryDataSettings'
+import PdfCvSettings from './PdfCvSettings'
 import TextSettingEditor from './TextSettingEditor'
 import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
 import type { JobSource } from '../../../shared/types'
@@ -14,6 +15,7 @@ import type { JobSource } from '../../../shared/types'
 const ENTRY_DATA_STEP = 'Get the entry data'
 const JOB_SOURCES_STEP = 'Identify job sources'
 const WEB_SEARCH_STEP = 'Run web search query'
+const PDF_CV_STEP = 'Generate PDF customised CV and prepare it for the application process'
 
 const SEARCH_STEPS = [
   ENTRY_DATA_STEP,
@@ -27,7 +29,7 @@ const CV_STEPS = [
   "Get candidate's data",
   'Get the job description text',
   'Customise the CV',
-  'Generate PDF customised CV and prepare it for the application process'
+  PDF_CV_STEP
 ]
 
 const APPLY_STEPS = [
@@ -88,6 +90,8 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
     <Modal title={step} onClose={onClose}>
       {step === ENTRY_DATA_STEP ? (
         <EntryDataSettings onSaved={onClose} />
+      ) : step === PDF_CV_STEP ? (
+        <PdfCvSettings onSaved={onClose} />
       ) : step === WEB_SEARCH_STEP ? (
         <TextSettingEditor
           setting="jobLinksPrompt"

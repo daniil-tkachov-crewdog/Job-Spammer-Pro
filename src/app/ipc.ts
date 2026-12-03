@@ -1,8 +1,8 @@
 // Connects IPC channels to core handlers, and forwards core events (status, new logs) to the UI.
 // This is the only place where the Electron layer talks to src/core.
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CVProfile, EntryDataSettings, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CVProfile, EntryDataSettings, PdfCvSettings, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -42,6 +42,14 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.entryDataSave, (_e, s: EntryDataSettings) => workflowSettings.saveEntryData(s))
   ipcMain.handle(IPC.textSettingLoad, (_e, k: WorkflowTextSetting) => workflowSettings.loadText(k))
   ipcMain.handle(IPC.textSettingSave, (_e, k: WorkflowTextSetting, v: string) => workflowSettings.saveText(k, v))
+  ipcMain.handle(IPC.pdfCvLoad, () => workflowSettings.loadPdfCv())
+  ipcMain.handle(IPC.pdfCvSave, (_e, s: PdfCvSettings) => workflowSettings.savePdfCv(s))
+  ipcMain.handle(IPC.pickFolder, async (e) => {
+    const parent = BrowserWindow.fromWebContents(e.sender)
+    const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+    const r = parent ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? null : r.filePaths[0] ?? null
+  })
   ipcMain.handle(IPC.aiGet, () => aiSettings.get())
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
     aiSettings.save(name, key, model, webSearch)

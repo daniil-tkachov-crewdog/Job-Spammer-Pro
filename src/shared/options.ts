@@ -1,5 +1,5 @@
-// Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields).
-import type { EntryField, JobSource, JobType, Seniority } from './types'
+// Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields, CV retention).
+import type { CvRetention, EntryField, JobSource, JobType, Seniority } from './types'
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
   { value: 'full-time', label: 'Full-time' },
@@ -33,4 +33,14 @@ export const ENTRY_FIELD_OPTIONS: { value: EntryField; label: string }[] = [
   { value: 'jobTypes', label: 'Job type' },
   { value: 'seniority', label: 'Seniority level' },
   { value: 'sector', label: 'Business sector' }
+]
+
+/** "Keep CVs for" options of the Generate PDF CV step. */
+export const CV_RETENTION_OPTIONS: { value: CvRetention; label: string }[] = [
+  { value: 'after-application', label: 'Delete after application' },
+  { value: '7d', label: '7 days' },
+  { value: '14d', label: '14 days' },
+  { value: '30d', label: '30 days' },
+  { value: '3m', label: '3 months' },
+  { value: '6m', label: '6 months' }
 ]

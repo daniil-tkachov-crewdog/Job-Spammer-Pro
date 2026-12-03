@@ -35,7 +35,10 @@ const api: Api = {
     loadEntryData: () => ipcRenderer.invoke(IPC.entryDataLoad),
     saveEntryData: (settings) => ipcRenderer.invoke(IPC.entryDataSave, settings),
     loadText: (key) => ipcRenderer.invoke(IPC.textSettingLoad, key),
-    saveText: (key, value) => ipcRenderer.invoke(IPC.textSettingSave, key, value)
+    saveText: (key, value) => ipcRenderer.invoke(IPC.textSettingSave, key, value),
+    loadPdfCv: () => ipcRenderer.invoke(IPC.pdfCvLoad),
+    savePdfCv: (settings) => ipcRenderer.invoke(IPC.pdfCvSave, settings),
+    pickFolder: () => ipcRenderer.invoke(IPC.pickFolder)
   },
   browser: {
     onActionRequired: (cb) => subscribe<string | null>(IPC.browserActionRequired, cb)
