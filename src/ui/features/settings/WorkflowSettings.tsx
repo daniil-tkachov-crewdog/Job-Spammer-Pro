@@ -8,6 +8,7 @@ import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import EntryDataSettings from './EntryDataSettings'
 import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
+import { SEARCH_QUERY_TEMPLATE } from '../../../shared/searchQuery'
 import type { JobSource } from '../../../shared/types'
 
 const ENTRY_DATA_STEP = 'Get the entry data'
@@ -90,7 +91,6 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
 
 export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
   const [sources, setSources] = useState<JobSource[]>(['companies'])
-  const [searchQuery, setSearchQuery] = useState('')
   const [cvEnabled, setCvEnabled] = useState(true)
   const [openStep, setOpenStep] = useState<string | null>(null)
 
@@ -118,15 +118,12 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
                 onChange={setSources}
                 placeholder="Select sources"
               />
-              <label className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5">
                 <span className="text-sm text-muted">Google search query</span>
-                <textarea
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  rows={3}
-                  className="resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
-                />
-              </label>
+                <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-black/40 px-4 py-3 font-mono text-xs leading-relaxed text-text">
+                  <code>{SEARCH_QUERY_TEMPLATE}</code>
+                </pre>
+              </div>
             </div>
           </SubBlock>
           <SubBlock title="Search Flow">
