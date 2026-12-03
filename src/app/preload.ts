@@ -30,6 +30,10 @@ const api: Api = {
     load: () => ipcRenderer.invoke(IPC.dashboardLoad),
     save: (criteria) => ipcRenderer.invoke(IPC.dashboardSave, criteria)
   },
+  workflowSettings: {
+    loadEntryData: () => ipcRenderer.invoke(IPC.entryDataLoad),
+    saveEntryData: (settings) => ipcRenderer.invoke(IPC.entryDataSave, settings)
+  },
   ai: {
     get: () => ipcRenderer.invoke(IPC.aiGet),
     save: (keyName, apiKey) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey),

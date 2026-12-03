@@ -16,6 +16,12 @@ export interface SearchCriteria {
   seniority: Seniority[]
 }
 
+/** Dashboard fields the user can include in / exclude from the job search. */
+export type EntryField = keyof SearchCriteria
+
+/** Settings for the "Get the entry data" step: true = the field is used in the search. */
+export type EntryDataSettings = Record<EntryField, boolean>
+
 export type WorkflowStatus = 'idle' | 'running' | 'paused'
 
 export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai-match' | 'cv' | 'action-required'
@@ -70,6 +76,10 @@ export interface Api {
   dashboard: {
     load(): Promise<SearchCriteria | null>
     save(criteria: SearchCriteria): Promise<void>
+  }
+  workflowSettings: {
+    loadEntryData(): Promise<EntryDataSettings>
+    saveEntryData(settings: EntryDataSettings): Promise<void>
   }
   ai: {
     get(): Promise<AiConnectorInfo>

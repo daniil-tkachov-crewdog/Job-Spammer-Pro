@@ -14,6 +14,8 @@ export const IPC = {
   cvSave: 'cv:save',
   dashboardLoad: 'dashboard:load',
   dashboardSave: 'dashboard:save',
+  entryDataLoad: 'workflow-settings:entry-data:load',
+  entryDataSave: 'workflow-settings:entry-data:save',
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed' // main → UI event

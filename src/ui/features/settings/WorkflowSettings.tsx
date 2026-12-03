@@ -1,15 +1,19 @@
 // Workflow settings screen: shows the 3 workflow phases (Job Search, CV Generation, Application)
-// with their settings and step-by-step flow. Design only — state is local, not wired to core yet.
+// with their settings and step-by-step flow. Each step has a settings icon that opens its settings pop-up.
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, Settings } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import MultiSelect from '../../components/MultiSelect'
 import Button from '../../components/Button'
+import Modal from '../../components/Modal'
+import EntryDataSettings from './EntryDataSettings'
 import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
 import type { JobSource } from '../../../shared/types'
 
+const ENTRY_DATA_STEP = 'Get the entry data'
+
 const SEARCH_STEPS = [
-  'Get the entry data',
+  ENTRY_DATA_STEP,
   'Identify job sources',
   'Run web search query',
   'Analyse the search results and identify advertised job adverts',
@@ -51,7 +55,7 @@ function SubBlock({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function StepList({ steps }: { steps: string[] }) {
+function StepList({ steps, onOpenSettings }: { steps: string[]; onOpenSettings: (step: string) => void }) {
   return (
     <ol className="flex flex-col gap-2">
       {steps.map((s, i) => (
@@ -59,10 +63,28 @@ function StepList({ steps }: { steps: string[] }) {
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border text-xs text-muted">
             {i + 1}
           </span>
-          {s}
+          <span className="flex-1 pt-0.5">{s}</span>
+          <button
+            type="button"
+            onClick={() => onOpenSettings(s)}
+            className="rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-accent"
+            aria-label={`Settings: ${s}`}
+            title="Step settings"
+          >
+            <Settings size={16} />
+          </button>
         </li>
       ))}
     </ol>
+  )
+}
+
+/** Settings pop-up for one workflow step. Steps without settings yet show an empty state. */
+function StepSettingsModal({ step, onClose }: { step: string; onClose: () => void }) {
+  return (
+    <Modal title={step} onClose={onClose}>
+      {step === ENTRY_DATA_STEP ? <EntryDataSettings onSaved={onClose} /> : <p className="text-sm text-muted">No settings yet.</p>}
+    </Modal>
   )
 }
 
@@ -70,6 +92,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
   const [sources, setSources] = useState<JobSource[]>(['companies'])
   const [searchQuery, setSearchQuery] = useState('')
   const [cvEnabled, setCvEnabled] = useState(true)
+  const [openStep, setOpenStep] = useState<string | null>(null)
 
   return (
     <div className="mx-auto max-w-3xl p-8">
@@ -107,7 +130,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
             </div>
           </SubBlock>
           <SubBlock title="Search Flow">
-            <StepList steps={SEARCH_STEPS} />
+            <StepList steps={SEARCH_STEPS} onOpenSettings={setOpenStep} />
           </SubBlock>
         </Block>
 
@@ -126,7 +149,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
             </label>
           </SubBlock>
           <SubBlock title="CV Generation Flow">
-            <StepList steps={CV_STEPS} />
+            <StepList steps={CV_STEPS} onOpenSettings={setOpenStep} />
           </SubBlock>
         </Block>
 
@@ -135,10 +158,12 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
             <p className="text-sm text-muted">No settings yet.</p>
           </SubBlock>
           <SubBlock title="Application Flow">
-            <StepList steps={APPLY_STEPS} />
+            <StepList steps={APPLY_STEPS} onOpenSettings={setOpenStep} />
           </SubBlock>
         </Block>
       </div>
+
+      {openStep && <StepSettingsModal step={openStep} onClose={() => setOpenStep(null)} />}
     </div>
   )
 }

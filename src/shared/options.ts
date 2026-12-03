@@ -1,5 +1,5 @@
-// Fixed option lists shown in dropdowns (job type, seniority, job sources).
-import type { JobSource, JobType, Seniority } from './types'
+// Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields).
+import type { EntryField, JobSource, JobType, Seniority } from './types'
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
   { value: 'full-time', label: 'Full-time' },
@@ -23,4 +23,13 @@ export const JOB_SOURCE_OPTIONS: { value: JobSource; label: string; disabled?: b
   { value: 'companies', label: 'Direct companies' },
   { value: 'job-boards', label: 'Job boards (coming soon)', disabled: true },
   { value: 'agencies', label: 'Recruitment agencies (coming soon)', disabled: true }
+]
+
+/** Dashboard field labels, in the same order as on the Dashboard. */
+export const ENTRY_FIELD_OPTIONS: { value: EntryField; label: string }[] = [
+  { value: 'jobTitle', label: 'Job title' },
+  { value: 'location', label: 'Location' },
+  { value: 'companies', label: 'Company name' },
+  { value: 'jobTypes', label: 'Job type' },
+  { value: 'seniority', label: 'Seniority level' }
 ]

@@ -2,12 +2,13 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CVProfile, SearchCriteria } from '../shared/types'
+import type { CVProfile, EntryDataSettings, SearchCriteria } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
 import { dashboardStore } from '../core/workflow/dashboardStore'
 import { aiSettings } from '../core/ai/aiSettings'
+import { workflowSettings } from '../core/workflow/workflowSettings'
 
 let registered = false
 
@@ -34,6 +35,8 @@ export function registerIpc(win: BrowserWindow): void {
   })
   ipcMain.handle(IPC.dashboardLoad, () => dashboardStore.load())
   ipcMain.handle(IPC.dashboardSave, (_e, c: SearchCriteria) => dashboardStore.save(c))
+  ipcMain.handle(IPC.entryDataLoad, () => workflowSettings.loadEntryData())
+  ipcMain.handle(IPC.entryDataSave, (_e, s: EntryDataSettings) => workflowSettings.saveEntryData(s))
   ipcMain.handle(IPC.aiGet, () => aiSettings.get())
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string) => aiSettings.save(name, key))
 }
