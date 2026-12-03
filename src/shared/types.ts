@@ -24,7 +24,7 @@ export interface SearchCriteria {
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount'>
 
 /** Editable text settings of workflow steps. */
-export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt'
+export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'customiseCvPrompt'
 
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>

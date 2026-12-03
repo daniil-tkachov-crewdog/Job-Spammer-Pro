@@ -17,6 +17,7 @@ const ENTRY_DATA_STEP = 'Get the entry data'
 const JOB_SOURCES_STEP = 'Identify job sources'
 const WEB_SEARCH_STEP = 'Run web search query'
 const CANDIDATE_DATA_STEP = "Get candidate's data"
+const CUSTOMISE_CV_STEP = 'Customise the CV'
 const PDF_CV_STEP = 'Generate PDF customised CV and prepare it for the application process'
 
 const SEARCH_STEPS = [
@@ -30,7 +31,7 @@ const SEARCH_STEPS = [
 const CV_STEPS = [
   CANDIDATE_DATA_STEP,
   'Get the job description text',
-  'Customise the CV',
+  CUSTOMISE_CV_STEP,
   PDF_CV_STEP
 ]
 
@@ -94,6 +95,14 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
         <EntryDataSettings onSaved={onClose} />
       ) : step === CANDIDATE_DATA_STEP ? (
         <CandidateDataSettings onSaved={onClose} />
+      ) : step === CUSTOMISE_CV_STEP ? (
+        <TextSettingEditor
+          setting="customiseCvPrompt"
+          label="AI prompt"
+          hint="Prompt the AI uses to write a 1-2 page CV for each job. Filled in automatically: {JOB_DESCRIPTION} from 'Get the job description text', {CANDIDATE_DATA} = CV tab fields ticked in 'Get candidate's data', {CAREER_CHANGE_MODE} from the CV tab, {TODAY} = today's date."
+          rows={18}
+          onSaved={onClose}
+        />
       ) : step === PDF_CV_STEP ? (
         <PdfCvSettings onSaved={onClose} />
       ) : step === WEB_SEARCH_STEP ? (
