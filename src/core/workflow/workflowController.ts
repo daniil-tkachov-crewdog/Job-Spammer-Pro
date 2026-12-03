@@ -77,7 +77,10 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     logStore.add(
       'data',
       `Web search done: ${total} job adverts from ${results.length}/${companies.length} companies`,
-      results.map((r) => `${r.company.name}: ${r.links.length}`).join('\n')
+      results
+        .filter((r) => r.links.length)
+        .map((r) => `${r.company.name} (${r.links.length}):\n${r.links.join('\n')}`)
+        .join('\n\n') || 'No job adverts found'
     )
 
     ok = true
