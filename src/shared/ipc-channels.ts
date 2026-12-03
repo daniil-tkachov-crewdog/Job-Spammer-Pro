@@ -18,6 +18,7 @@ export const IPC = {
   entryDataSave: 'workflow-settings:entry-data:save',
   textSettingLoad: 'workflow-settings:text:load',
   textSettingSave: 'workflow-settings:text:save',
+  browserActionRequired: 'browser:action-required', // main → UI event
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed' // main → UI event

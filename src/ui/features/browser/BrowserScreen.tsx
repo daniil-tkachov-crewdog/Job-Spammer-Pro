@@ -1,7 +1,8 @@
-// Browser screen: embedded Chromium (<webview>) where the app works and the user does required actions.
+// Browser screen: embedded Chromium (<webview>) where the app works (driven by core) and the user does required actions.
 import { useEffect, useRef, useState } from 'react'
 import AddressBar from './AddressBar'
 import ActionRequiredBanner from './ActionRequiredBanner'
+import { api } from '../../hooks/useApi'
 
 const HOME = 'https://www.google.com'
 
@@ -17,8 +18,9 @@ export default function BrowserScreen() {
   const ref = useRef<WebviewEl>(null)
   const [url, setUrl] = useState(HOME)
   const [loading, setLoading] = useState(false)
-  // Placeholder: will be driven by core when login/captcha is detected.
-  const [actionRequired] = useState<string | null>(null)
+  const [actionRequired, setActionRequired] = useState<string | null>(null)
+
+  useEffect(() => api.browser.onActionRequired(setActionRequired), [])
 
   useEffect(() => {
     const wv = ref.current

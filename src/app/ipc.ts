@@ -9,6 +9,7 @@ import { cvStore } from '../core/cv/cvStore'
 import { dashboardStore } from '../core/workflow/dashboardStore'
 import { aiSettings } from '../core/ai/aiSettings'
 import { workflowSettings } from '../core/workflow/workflowSettings'
+import { browserController } from '../core/browser/browserController'
 
 let registered = false
 
@@ -16,6 +17,7 @@ export function registerIpc(win: BrowserWindow): void {
   // Core → UI events
   workflowController.onStatusChange((s) => !win.isDestroyed() && win.webContents.send(IPC.workflowStatusChanged, s))
   logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, e))
+  browserController.onActionRequired((m) => !win.isDestroyed() && win.webContents.send(IPC.browserActionRequired, m))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
 
   if (registered) return

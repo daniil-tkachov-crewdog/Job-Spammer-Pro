@@ -1,11 +1,13 @@
 // Start / pause / resume / stop state machine for the job-search workflow, and the step runner.
-// Built steps: 1 "Get the entry data", 2 "Identify job sources". Every step writes its progress to the logs.
+// Built steps: 1 "Get the entry data", 2 "Identify job sources", 3 "Run web search query" (in the Browser tab).
+// Every step writes its progress to the logs.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore } from '../logs/logStore'
 import { dashboardStore } from './dashboardStore'
 import { describeValues, getEntryData } from './steps/entryData'
 import { identifyJobSources } from './steps/jobSources'
+import { runWebSearch } from './steps/webSearch'
 
 const list = (items: string[]): string => (items.length ? items.join(', ') : '—')
 
@@ -48,7 +50,7 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
   try {
     if (!(await checkpoint(signal))) return
     logStore.add('system', 'Step 1: Get the entry data')
-    const { values } = await getEntryData(criteria)
+    const { values, lists } = await getEntryData(criteria)
     logStore.add('data', 'Entry data ready', describeValues(values))
 
     if (!(await checkpoint(signal))) return
@@ -60,7 +62,14 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
       return
     }
 
-    logStore.add('system', 'Workflow finished', 'Next steps (search, analyse, save) are not built yet.')
+    if (!(await checkpoint(signal))) return
+    logStore.add('system', 'Step 3: Run web search query', `${companies.length} searches — watch them in the Browser tab`)
+    const results = await runWebSearch(companies, lists, signal, () => checkpoint(signal))
+    if (signal.aborted) return
+    const total = results.reduce((n, r) => n + r.links.length, 0)
+    logStore.add('data', `Web search done: ${total} links from ${results.length}/${companies.length} searches`)
+
+    logStore.add('system', 'Workflow finished', 'Next steps (analyse, save) are not built yet.')
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
   } finally {

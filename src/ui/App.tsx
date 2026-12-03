@@ -1,5 +1,6 @@
 // Root UI layout: active screen on top, bottom navigation bar below.
 // All screens stay mounted (just hidden) so form data and the browser page survive tab switches.
+// Hidden screens use visibility (not display:none) so the Browser tab's webview keeps working in the background.
 import { useEffect, useState } from 'react'
 import BottomNav, { type ScreenId } from './components/BottomNav'
 import DashboardScreen from './features/dashboard/DashboardScreen'
@@ -38,7 +39,7 @@ export default function App() {
         {(Object.keys(SCREENS) as ScreenId[]).map((id) => {
           const Screen = SCREENS[id]
           return (
-            <section key={id} className={id === active ? 'absolute inset-0 overflow-auto' : 'hidden'}>
+            <section key={id} className={`absolute inset-0 overflow-auto ${id === active ? '' : 'invisible pointer-events-none'}`}>
               <Screen />
             </section>
           )

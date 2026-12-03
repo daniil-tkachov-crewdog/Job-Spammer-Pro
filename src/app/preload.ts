@@ -36,6 +36,9 @@ const api: Api = {
     loadText: (key) => ipcRenderer.invoke(IPC.textSettingLoad, key),
     saveText: (key, value) => ipcRenderer.invoke(IPC.textSettingSave, key, value)
   },
+  browser: {
+    onActionRequired: (cb) => subscribe<string | null>(IPC.browserActionRequired, cb)
+  },
   ai: {
     get: () => ipcRenderer.invoke(IPC.aiGet),
     save: (keyName, apiKey, model) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey, model),

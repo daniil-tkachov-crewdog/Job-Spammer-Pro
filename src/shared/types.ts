@@ -92,6 +92,10 @@ export interface Api {
     loadText(key: WorkflowTextSetting): Promise<string>
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
   }
+  browser: {
+    /** Message while the user must act in the Browser tab (captcha etc.), null when done. */
+    onActionRequired(cb: (message: string | null) => void): () => void
+  }
   ai: {
     get(): Promise<AiConnectorInfo>
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
