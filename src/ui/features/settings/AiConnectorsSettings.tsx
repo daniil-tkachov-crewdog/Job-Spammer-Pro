@@ -1,7 +1,8 @@
-// AI connectors screen: OpenAI key name + API key, model picker (loaded once the key connects), Save button and status dot.
+// AI connectors screen: OpenAI key name + API key, model picker (loaded once the key connects), web search toggle,
+// Save button and status dot.
 // The key is stored encrypted by the core; the UI only sees a masked version.
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Save } from 'lucide-react'
+import { ArrowLeft, Check, Save } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import Button from '../../components/Button'
 import TextField from '../../components/TextField'
@@ -21,6 +22,7 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
   const [keyName, setKeyName] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('')
+  const [webSearch, setWebSearch] = useState(true)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -31,8 +33,12 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
     if (info && !model) setModel(info.model)
   }, [info?.model]) // prefill the saved model once it arrives from core
 
+  useEffect(() => {
+    if (info) setWebSearch(info.webSearch)
+  }, [info?.webSearch])
+
   const hasSavedKey = !!info?.maskedKey
-  const changed = keyName.trim() !== info?.keyName || model !== info?.model
+  const changed = keyName.trim() !== info?.keyName || model !== info?.model || webSearch !== info?.webSearch
   const canSave = !saving && (apiKey.trim() !== '' || (hasSavedKey && changed))
   const models = info?.models ?? []
   // Keep the saved model visible even if it is not in the loaded list.
@@ -41,7 +47,7 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
   const save = async () => {
     setSaving(true)
     try {
-      setInfo(await api.ai.save(keyName, apiKey, model))
+      setInfo(await api.ai.save(keyName, apiKey, model, webSearch))
       setApiKey('')
     } finally {
       setSaving(false)
@@ -102,6 +108,14 @@ export default function AiConnectorsSettings({ onBack }: { onBack: () => void })
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" checked={webSearch} onChange={(e) => setWebSearch(e.target.checked)} className="sr-only" />
+          <span className={`flex h-4 w-4 items-center justify-center rounded border ${webSearch ? 'border-accent bg-accent' : 'border-border'}`}>
+            {webSearch && <Check size={12} />}
+          </span>
+          Enable Web Search
         </label>
 
         <div className="flex justify-end">

@@ -15,6 +15,8 @@ interface Stored {
   apiKey: string
   encrypted: boolean
   model?: string
+  /** Missing = on (default). */
+  webSearch?: boolean
 }
 
 type Listener = (info: AiConnectorInfo) => void
@@ -42,7 +44,7 @@ function mask(key: string): string {
 async function info(): Promise<AiConnectorInfo> {
   const s = await stored()
   const key = s ? decrypt(s) : ''
-  return { keyName: s?.keyName ?? '', maskedKey: key ? mask(key) : '', status, message, model: s?.model ?? '', models }
+  return { keyName: s?.keyName ?? '', maskedKey: key ? mask(key) : '', status, message, model: s?.model ?? '', models, webSearch: s?.webSearch ?? true }
 }
 
 async function setStatus(next: AiConnectionStatus, msg?: string): Promise<void> {
@@ -86,22 +88,27 @@ export const aiSettings = {
     return (await stored())?.model || null
   },
 
+  /** Whether AI requests may use OpenAI's web search tool (default on). */
+  async getWebSearch(): Promise<boolean> {
+    return (await stored())?.webSearch ?? true
+  },
+
   /** Plain API key for core modules that call OpenAI. Null if none saved. */
   async getApiKey(): Promise<string | null> {
     const s = await stored()
     return s ? decrypt(s) || null : null
   },
 
-  async save(keyName: string, apiKey: string, model: string): Promise<AiConnectorInfo> {
+  async save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo> {
     const prev = await stored()
     const newKey = apiKey.trim()
     let next: Stored
     if (newKey) {
       const encrypted = safeStorage.isEncryptionAvailable()
       const data = encrypted ? safeStorage.encryptString(newKey) : Buffer.from(newKey, 'utf-8')
-      next = { keyName: keyName.trim(), apiKey: data.toString('base64'), encrypted, model }
+      next = { keyName: keyName.trim(), apiKey: data.toString('base64'), encrypted, model, webSearch }
     } else if (prev) {
-      next = { ...prev, keyName: keyName.trim(), model }
+      next = { ...prev, keyName: keyName.trim(), model, webSearch }
     } else {
       await setStatus('missing')
       return info()
@@ -111,7 +118,7 @@ export const aiSettings = {
     logStore.add(
       'system',
       `AI connector saved: "${next.keyName || 'Unnamed key'}"`,
-      [newKey ? 'New API key stored' : 'Key unchanged', `Model: ${next.model || 'not chosen'}`].join('\n')
+      [newKey ? 'New API key stored' : 'Key unchanged', `Model: ${next.model || 'not chosen'}`, `Web search: ${next.webSearch ? 'on' : 'off'}`].join('\n')
     )
     // Re-check only when the key changed; a name/model change keeps the current status and model list.
     if (newKey) await test()

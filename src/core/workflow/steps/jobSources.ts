@@ -11,7 +11,10 @@ export interface Company {
 }
 
 function parseCompanies(output: string): Company[] {
-  const json = output.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+  // Web-search answers can wrap the JSON in extra text, so take the outermost [...] block.
+  const start = output.indexOf('[')
+  const end = output.lastIndexOf(']')
+  const json = start >= 0 && end > start ? output.slice(start, end + 1) : output
   const data = JSON.parse(json) as unknown
   if (!Array.isArray(data)) throw new Error('AI answer is not a JSON list')
   return data
@@ -28,7 +31,7 @@ export async function identifyJobSources(values: EntryValues, signal: AbortSigna
   try {
     const res = await aiClient.ask(prompt, signal)
     output = res.output
-    logStore.add('ai', `AI output (${res.model})`, output)
+    logStore.add('ai', `AI output (${res.model}${res.webSearch ? ', web search on' : ''})`, output)
   } catch (err) {
     if (signal.aborted) return null
     logStore.add('error', 'AI task failed: Identify job sources', err instanceof Error ? err.message : String(err))

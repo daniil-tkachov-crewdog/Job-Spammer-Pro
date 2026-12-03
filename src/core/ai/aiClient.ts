@@ -1,33 +1,43 @@
-// Sends prompts to OpenAI (Chat Completions) with the key + model saved in Settings → AI connectors.
+// Sends prompts to OpenAI (Responses API) with the key + model saved in Settings → AI connectors.
+// If "Enable Web Search" is on, the model gets OpenAI's web search tool so it can look things up online itself.
 // Throws an Error with a readable message on any failure (no key, no model, HTTP error, empty answer).
 import { aiSettings } from './aiSettings'
 
-const URL = 'https://api.openai.com/v1/chat/completions'
-const TIMEOUT_MS = 120_000
+const URL = 'https://api.openai.com/v1/responses'
+const TIMEOUT_MS = 180_000
+
+interface ResponsesBody {
+  output?: { type: string; content?: { type: string; text?: string }[] }[]
+  error?: { message?: string } | null
+}
 
 export const aiClient = {
-  async ask(prompt: string, signal?: AbortSignal): Promise<{ model: string; output: string }> {
+  async ask(prompt: string, signal?: AbortSignal): Promise<{ model: string; output: string; webSearch: boolean }> {
     const key = await aiSettings.getApiKey()
     if (!key) throw new Error('No OpenAI API key saved (Settings → AI connectors)')
     const model = await aiSettings.getModel()
     if (!model) throw new Error('No AI model chosen (Settings → AI connectors)')
+    const webSearch = await aiSettings.getWebSearch()
 
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
     const res = await fetch(URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model, input: prompt, ...(webSearch ? { tools: [{ type: 'web_search' }] } : {}) }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout
     })
 
-    const body = (await res.json().catch(() => null)) as {
-      choices?: { message?: { content?: string } }[]
-      error?: { message?: string }
-    } | null
-
+    const body = (await res.json().catch(() => null)) as ResponsesBody | null
     if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}: ${body?.error?.message ?? res.statusText}`)
-    const output = body?.choices?.[0]?.message?.content?.trim()
+
+    const output = (body?.output ?? [])
+      .filter((o) => o.type === 'message')
+      .flatMap((o) => o.content ?? [])
+      .filter((c) => c.type === 'output_text')
+      .map((c) => c.text ?? '')
+      .join('\n')
+      .trim()
     if (!output) throw new Error('OpenAI returned an empty answer')
-    return { model, output }
+    return { model, output, webSearch }
   }
 }

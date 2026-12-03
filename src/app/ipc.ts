@@ -42,5 +42,7 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.textSettingLoad, (_e, k: WorkflowTextSetting) => workflowSettings.loadText(k))
   ipcMain.handle(IPC.textSettingSave, (_e, k: WorkflowTextSetting, v: string) => workflowSettings.saveText(k, v))
   ipcMain.handle(IPC.aiGet, () => aiSettings.get())
-  ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string) => aiSettings.save(name, key, model))
+  ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
+    aiSettings.save(name, key, model, webSearch)
+  )
 }

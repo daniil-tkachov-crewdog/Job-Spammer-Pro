@@ -62,6 +62,8 @@ export interface AiConnectorInfo {
   model: string
   /** Model ids available for the saved key (empty until the connection is checked). */
   models: string[]
+  /** Let the AI model search the internet itself (OpenAI web search tool). */
+  webSearch: boolean
 }
 
 /** The API exposed to the UI by the preload bridge as `window.api`. */
@@ -99,7 +101,7 @@ export interface Api {
   ai: {
     get(): Promise<AiConnectorInfo>
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
-    save(keyName: string, apiKey: string, model: string): Promise<AiConnectorInfo>
+    save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
   }
 }
