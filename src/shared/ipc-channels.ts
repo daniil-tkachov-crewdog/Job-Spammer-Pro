@@ -11,5 +11,10 @@ export const IPC = {
   logsList: 'logs:list',
   logsNew: 'logs:new', // main → UI event
   cvLoad: 'cv:load',
-  cvSave: 'cv:save'
+  cvSave: 'cv:save',
+  dashboardLoad: 'dashboard:load',
+  dashboardSave: 'dashboard:save',
+  aiGet: 'ai:get',
+  aiSave: 'ai:save',
+  aiStatusChanged: 'ai:status-changed' // main → UI event
 } as const

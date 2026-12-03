@@ -6,6 +6,8 @@ import type { CVProfile, SearchCriteria } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
+import { dashboardStore } from '../core/workflow/dashboardStore'
+import { aiSettings } from '../core/ai/aiSettings'
 
 let registered = false
 
@@ -13,6 +15,7 @@ export function registerIpc(win: BrowserWindow): void {
   // Core → UI events
   workflowController.onStatusChange((s) => !win.isDestroyed() && win.webContents.send(IPC.workflowStatusChanged, s))
   logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, e))
+  aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
 
   if (registered) return
   registered = true
@@ -25,5 +28,12 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.workflowGetStatus, () => workflowController.getStatus())
   ipcMain.handle(IPC.logsList, () => logStore.list())
   ipcMain.handle(IPC.cvLoad, () => cvStore.load())
-  ipcMain.handle(IPC.cvSave, (_e, p: CVProfile) => cvStore.save(p))
+  ipcMain.handle(IPC.cvSave, async (_e, p: CVProfile) => {
+    await cvStore.save(p)
+    logStore.add('data', 'CV profile saved')
+  })
+  ipcMain.handle(IPC.dashboardLoad, () => dashboardStore.load())
+  ipcMain.handle(IPC.dashboardSave, (_e, c: SearchCriteria) => dashboardStore.save(c))
+  ipcMain.handle(IPC.aiGet, () => aiSettings.get())
+  ipcMain.handle(IPC.aiSave, (_e, name: string, key: string) => aiSettings.save(name, key))
 }

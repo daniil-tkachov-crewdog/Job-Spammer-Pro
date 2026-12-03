@@ -1,6 +1,6 @@
 // React hooks over `window.api`: live workflow status and live log list. UI components use these, not IPC.
 import { useEffect, useState } from 'react'
-import type { LogEntry, WorkflowStatus } from '../../shared/types'
+import type { AiConnectorInfo, LogEntry, WorkflowStatus } from '../../shared/types'
 
 export const api = window.api
 
@@ -20,4 +20,13 @@ export function useLogs(): LogEntry[] {
     return api.logs.onNew((e) => setLogs((prev) => [...prev, e]))
   }, [])
   return logs
+}
+
+export function useAiConnector(): [AiConnectorInfo | null, (info: AiConnectorInfo) => void] {
+  const [info, setInfo] = useState<AiConnectorInfo | null>(null)
+  useEffect(() => {
+    api.ai.get().then(setInfo)
+    return api.ai.onStatus(setInfo)
+  }, [])
+  return [info, setInfo]
 }

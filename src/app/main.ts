@@ -2,10 +2,16 @@
 import { app, BrowserWindow } from 'electron'
 import { createMainWindow } from './window'
 import { registerIpc } from './ipc'
+import { logStore } from '../core/logs/logStore'
+import { aiSettings } from '../core/ai/aiSettings'
 
 app.whenReady().then(() => {
   const win = createMainWindow()
   registerIpc(win)
+  void logStore.init().then(() => {
+    logStore.add('system', 'App started')
+    aiSettings.init()
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) registerIpc(createMainWindow())

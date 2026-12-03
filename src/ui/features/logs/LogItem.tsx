@@ -28,7 +28,7 @@ export default function LogItem({ entry }: { entry: LogEntry }) {
           <span className={`text-xs font-semibold uppercase tracking-wide ${t.color}`}>{t.label}</span>
         </div>
         <p className="text-sm">{entry.message}</p>
-        {entry.details && <p className="mt-0.5 truncate text-xs text-muted">{entry.details}</p>}
+        {entry.details && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted">{entry.details}</p>}
       </div>
     </li>
   )

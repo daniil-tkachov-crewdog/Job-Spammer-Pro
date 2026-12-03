@@ -38,6 +38,17 @@ export interface CVProfile {
   latestJobTitle: string
 }
 
+/** OpenAI connection state shown by the AI connectors status dot. */
+export type AiConnectionStatus = 'missing' | 'checking' | 'connected' | 'invalid' | 'unverified'
+
+/** AI connector info sent to the UI. The full API key never leaves the main process. */
+export interface AiConnectorInfo {
+  keyName: string
+  maskedKey: string
+  status: AiConnectionStatus
+  message?: string
+}
+
 /** The API exposed to the UI by the preload bridge as `window.api`. */
 export interface Api {
   workflow: {
@@ -55,5 +66,15 @@ export interface Api {
   cv: {
     load(): Promise<CVProfile | null>
     save(profile: CVProfile): Promise<void>
+  }
+  dashboard: {
+    load(): Promise<SearchCriteria | null>
+    save(criteria: SearchCriteria): Promise<void>
+  }
+  ai: {
+    get(): Promise<AiConnectorInfo>
+    /** `apiKey` empty = keep the saved key and only update the name / re-test. */
+    save(keyName: string, apiKey: string): Promise<AiConnectorInfo>
+    onStatus(cb: (info: AiConnectorInfo) => void): () => void
   }
 }

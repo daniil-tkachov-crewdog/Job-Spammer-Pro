@@ -1,5 +1,5 @@
 // Dashboard screen: search criteria form (job title, location, companies, job type, seniority) + workflow controls.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TextField from '../../components/TextField'
 import MultiSelect from '../../components/MultiSelect'
 import ScreenHeader from '../../components/ScreenHeader'
@@ -7,6 +7,7 @@ import CompanyInput from './CompanyInput'
 import WorkflowControls from './WorkflowControls'
 import { JOB_TYPE_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
 import type { SearchCriteria } from '../../../shared/types'
+import { api } from '../../hooks/useApi'
 
 const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [] }
 
@@ -14,6 +15,20 @@ export default function DashboardScreen() {
   const [criteria, setCriteria] = useState<SearchCriteria>(EMPTY)
   const set = <K extends keyof SearchCriteria>(key: K, value: SearchCriteria[K]) =>
     setCriteria((c) => ({ ...c, [key]: value }))
+
+  // Load saved values once, then auto-save in the background (debounced) on every change.
+  const loaded = useRef(false)
+  useEffect(() => {
+    api.dashboard.load().then((saved) => {
+      if (saved) setCriteria({ ...EMPTY, ...saved })
+      loaded.current = true
+    })
+  }, [])
+  useEffect(() => {
+    if (!loaded.current) return
+    const t = setTimeout(() => api.dashboard.save(criteria), 500)
+    return () => clearTimeout(t)
+  }, [criteria])
 
   const isValid = criteria.jobTitle.trim() !== '' && criteria.location.trim() !== ''
 

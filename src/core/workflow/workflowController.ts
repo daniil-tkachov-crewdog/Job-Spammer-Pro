@@ -2,6 +2,20 @@
 // STUB: only changes status and writes logs. Real steps (search → match → apply) will be orchestrated here.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore } from '../logs/logStore'
+import { dashboardStore } from './dashboardStore'
+
+const list = (items: string[]): string => (items.length ? items.join(', ') : '—')
+
+/** Human-readable, one field per line. */
+function describe(c: SearchCriteria): string {
+  return [
+    `Job title: ${c.jobTitle}`,
+    `Location: ${c.location}`,
+    `Companies: ${list(c.companies)}`,
+    `Job type: ${list(c.jobTypes)}`,
+    `Seniority: ${list(c.seniority)}`
+  ].join('\n')
+}
 
 type Listener = (status: WorkflowStatus) => void
 
@@ -19,7 +33,9 @@ export const workflowController = {
 
   start(criteria: SearchCriteria): WorkflowStatus {
     if (status !== 'idle') return status
-    logStore.add('system', `Workflow started: "${criteria.jobTitle}" in ${criteria.location}`, JSON.stringify(criteria))
+    void dashboardStore.save(criteria)
+    logStore.add('data', 'Dashboard data saved', describe(criteria))
+    logStore.add('system', `Workflow started: "${criteria.jobTitle}" in ${criteria.location}`)
     return setStatus('running')
   },
 
