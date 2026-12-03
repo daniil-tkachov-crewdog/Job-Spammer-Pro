@@ -1,5 +1,5 @@
 // Start / pause / resume / stop state machine for the job-search workflow, and the step runner.
-// Built steps: 1 "Get the entry data", 2 "Identify job sources", 3 "Run web search query" (in the Browser tab).
+// Built steps: 1 "Get the entry data", 2 "Identify job sources", 3 "Run web search query" (careers pages in the Browser tab + AI).
 // Every step writes its progress to the logs.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
@@ -53,7 +53,7 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
   try {
     if (!(await checkpoint(signal))) return
     const step1 = logStore.task('system', 'Step 1: Get the entry data')
-    const { values, lists } = await getEntryData(criteria)
+    const { values } = await getEntryData(criteria)
     step1.end()
     logStore.add('data', 'Entry data ready', describeValues(values))
 
@@ -69,12 +69,16 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     step2.end()
 
     if (!(await checkpoint(signal))) return
-    const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} searches — watch them in the Browser tab`)
-    const results = await runWebSearch(companies, lists, signal, () => checkpoint(signal))
+    const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} careers pages — watch them in the Browser tab`)
+    const results = await runWebSearch(companies, values, signal, () => checkpoint(signal))
     if (signal.aborted) return
     step3.end()
     const total = results.reduce((n, r) => n + r.links.length, 0)
-    logStore.add('data', `Web search done: ${total} links from ${results.length}/${companies.length} searches`)
+    logStore.add(
+      'data',
+      `Web search done: ${total} job adverts from ${results.length}/${companies.length} companies`,
+      results.map((r) => `${r.company.name}: ${r.links.length}`).join('\n')
+    )
 
     ok = true
   } catch (err) {

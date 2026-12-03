@@ -13,3 +13,11 @@ Prefer companies that are actively hiring for this role now.
 Return only JSON, no other text:
 [{"name": "Company", "domain": "company.com"}]`
 ]
+
+export const JOB_LINKS_PROMPT_TEMPLATE = `Below are links from the careers pages of {COMPANY_NAME}, one per line as "link text → URL".
+Pick only links that are single job adverts matching: "{JOB_TITLE}" in {LOCATION}, {SENIORITY} level, {JOB_TYPE} roles, sector {SECTOR}.
+Ignore job lists, filters, categories and anything that is not one job advert.
+Return only JSON, no other text: ["https://...", "https://..."]. Return [] if none match.
+
+Links:
+{LINKS}`

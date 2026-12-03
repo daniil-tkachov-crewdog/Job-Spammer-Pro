@@ -13,11 +13,12 @@ import type { JobSource } from '../../../shared/types'
 
 const ENTRY_DATA_STEP = 'Get the entry data'
 const JOB_SOURCES_STEP = 'Identify job sources'
+const WEB_SEARCH_STEP = 'Run web search query'
 
 const SEARCH_STEPS = [
   ENTRY_DATA_STEP,
   JOB_SOURCES_STEP,
-  'Run web search query',
+  WEB_SEARCH_STEP,
   'Analyse the search results and identify advertised job adverts',
   'Save the job advert pages found and proved relevant'
 ]
@@ -87,6 +88,14 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
     <Modal title={step} onClose={onClose}>
       {step === ENTRY_DATA_STEP ? (
         <EntryDataSettings onSaved={onClose} />
+      ) : step === WEB_SEARCH_STEP ? (
+        <TextSettingEditor
+          setting="jobLinksPrompt"
+          label="AI prompt: pick job adverts"
+          hint="The app opens each company's careers pages (up to 25), keeps only the links and sends them here as {LINKS}. {COMPANY_NAME} and the Dashboard {X} values are filled in too."
+          rows={10}
+          onSaved={onClose}
+        />
       ) : step === JOB_SOURCES_STEP ? (
         <TextSettingEditor
           setting="jobSourcesPrompt"

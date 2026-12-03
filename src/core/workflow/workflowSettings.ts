@@ -3,7 +3,7 @@
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
 import type { EntryDataSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
-import { JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
+import { JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
 import { ENTRY_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -15,7 +15,8 @@ const DEFAULT_ENTRY_DATA = Object.fromEntries(ENTRY_FIELD_OPTIONS.map((o) => [o.
 
 const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: string }> = {
   searchQuery: { key: 'workflow-search-query', label: 'Google search query', default: SEARCH_QUERY_TEMPLATE },
-  jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE }
+  jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE },
+  jobLinksPrompt: { key: 'workflow-job-links-prompt', label: 'Run web search: pick job adverts prompt', default: JOB_LINKS_PROMPT_TEMPLATE }
 }
 
 export const workflowSettings = {

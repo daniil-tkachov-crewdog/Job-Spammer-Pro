@@ -39,14 +39,14 @@ export const browserController = {
     attachWaiters.clear()
   },
 
-  /** Opens `url` in the Browser tab and waits until the page has loaded. */
-  async navigate(url: string): Promise<void> {
+  /** Opens `url` in the Browser tab and waits until the page has loaded (default timeout 30 s). */
+  async navigate(url: string, timeoutMs = LOAD_TIMEOUT_MS): Promise<void> {
     const w = await ready()
     const load = w.loadURL(url).catch((err: Error & { code?: string }) => {
       // Redirects abort the first load; the final page still loads.
       if (err.code !== 'ERR_ABORTED') throw err
     })
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Page load timed out: ${url}`)), LOAD_TIMEOUT_MS))
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Page load timed out: ${url}`)), timeoutMs))
     await Promise.race([load, timeout])
   },
 
