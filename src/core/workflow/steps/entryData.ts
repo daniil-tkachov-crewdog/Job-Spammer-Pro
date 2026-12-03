@@ -7,7 +7,7 @@ import { workflowSettings } from '../workflowSettings'
 
 export type EntryValues = Record<string, string>
 /** Ticked, non-empty field values for the search query. Empty list = field not used. */
-export type EntryLists = Record<'JOB_TITLE' | 'LOCATION' | 'JOB_TYPE' | 'SENIORITY', string[]>
+export type EntryLists = Record<'JOB_TITLE' | 'LOCATION' | 'JOB_TYPE' | 'SENIORITY' | 'SECTOR', string[]>
 
 const ANY = 'any'
 
@@ -26,6 +26,7 @@ export async function getEntryData(c: SearchCriteria): Promise<{ values: EntryVa
     COMPANIES: pick(use.companies, c.companies.join(', ')),
     JOB_TYPE: pick(use.jobTypes, labels(c.jobTypes, JOB_TYPE_OPTIONS)),
     SENIORITY: pick(use.seniority, labels(c.seniority, SENIORITY_OPTIONS)),
+    SECTOR: pick(use.sector, c.sector ?? ''),
     COMPANY_COUNT: String(c.companyCount)
   }
   const one = (on: boolean, v: string): string[] => (on && v.trim() ? [v.trim()] : [])
@@ -33,7 +34,8 @@ export async function getEntryData(c: SearchCriteria): Promise<{ values: EntryVa
     JOB_TITLE: one(use.jobTitle, c.jobTitle),
     LOCATION: one(use.location, c.location),
     JOB_TYPE: use.jobTypes ? labelList(c.jobTypes, JOB_TYPE_OPTIONS) : [],
-    SENIORITY: use.seniority ? labelList(c.seniority, SENIORITY_OPTIONS) : []
+    SENIORITY: use.seniority ? labelList(c.seniority, SENIORITY_OPTIONS) : [],
+    SECTOR: one(use.sector, c.sector ?? '')
   }
   return { values, lists }
 }

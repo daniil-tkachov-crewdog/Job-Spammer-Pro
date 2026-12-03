@@ -1,6 +1,6 @@
 // Builds one Google search query per company from the saved query template.
 // - {COMPANY_DOMAIN} / {COMPANY_NAME}: the company from "Identify job sources".
-// - {JOB_TITLE} / {LOCATION}: the Dashboard value; the term (with its quotes) is removed if the field is unused.
+// - {JOB_TITLE} / {LOCATION} / {SECTOR}: the Dashboard value; the term (with its quotes) is removed if the field is unused.
 // - Groups like ({SENIORITY_1} OR {SENIORITY_2}) / ("{JOB_TYPE_1}" OR "{JOB_TYPE_2}") are rebuilt with every
 //   selected value, e.g. ("Senior" OR "Lead"), or removed if none is selected.
 import type { EntryLists } from './entryData'
@@ -22,6 +22,7 @@ export function buildSearchQuery(template: string, lists: EntryLists, company: C
     COMPANY_NAME: company.name,
     JOB_TITLE: lists.JOB_TITLE[0] ?? '',
     LOCATION: lists.LOCATION[0] ?? '',
+    SECTOR: lists.SECTOR[0] ?? '',
     SENIORITY: lists.SENIORITY.join(' OR '),
     JOB_TYPE: lists.JOB_TYPE.join(' OR ')
   }

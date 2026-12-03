@@ -8,6 +8,8 @@ import { fillTemplate, type EntryValues } from './entryData'
 export interface Company {
   name: string
   domain: string
+  /** Direct careers/jobs page URL ('' if the AI gave none). */
+  careersUrl: string
 }
 
 function parseCompanies(output: string): Company[] {
@@ -19,7 +21,11 @@ function parseCompanies(output: string): Company[] {
   if (!Array.isArray(data)) throw new Error('AI answer is not a JSON list')
   return data
     .filter((c): c is Company => typeof c?.name === 'string' && typeof c?.domain === 'string')
-    .map((c) => ({ name: c.name.trim(), domain: c.domain.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') }))
+    .map((c) => ({
+      name: c.name.trim(),
+      domain: c.domain.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
+      careersUrl: typeof c.careersUrl === 'string' ? c.careersUrl.trim() : ''
+    }))
 }
 
 /** Returns the companies, or null if the step failed (the error is already logged). */
@@ -41,7 +47,7 @@ export async function identifyJobSources(values: EntryValues, signal: AbortSigna
   try {
     const companies = parseCompanies(output)
     if (!companies.length) throw new Error('No companies with name + domain in the answer')
-    logStore.add('data', `Job sources identified: ${companies.length} companies`, companies.map((c) => `${c.name} — ${c.domain}`).join('\n'))
+    logStore.add('data', `Job sources identified: ${companies.length} companies`, companies.map((c) => `${c.name} — ${c.domain} — ${c.careersUrl || 'no careers page'}`).join('\n'))
     return companies
   } catch (err) {
     logStore.add('error', 'Could not read the AI answer', err instanceof Error ? err.message : String(err))

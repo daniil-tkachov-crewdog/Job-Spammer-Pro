@@ -3,7 +3,7 @@
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
 import type { EntryDataSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
-import { JOB_SOURCES_PROMPT_TEMPLATE } from '../../shared/prompts'
+import { JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
 import { ENTRY_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -20,7 +20,11 @@ const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: s
 
 export const workflowSettings = {
   async loadText(k: WorkflowTextSetting): Promise<string> {
-    return (await localStore.read<string>(TEXT[k].key)) ?? TEXT[k].default
+    const saved = await localStore.read<string>(TEXT[k].key)
+    if (saved === null) return TEXT[k].default
+    // A saved copy of an old default prompt (not edited by the user) follows the new default.
+    if (k === 'jobSourcesPrompt' && LEGACY_JOB_SOURCES_PROMPTS.includes(saved)) return TEXT[k].default
+    return saved
   },
 
   async saveText(k: WorkflowTextSetting, value: string): Promise<void> {

@@ -14,6 +14,8 @@ export interface SearchCriteria {
   companies: string[]
   jobTypes: JobType[]
   seniority: Seniority[]
+  /** Business sector the user wants to work in (optional), e.g. Hospitality. */
+  sector: string
   /** How many companies the AI should find in the "Identify job sources" step. */
   companyCount: number
 }

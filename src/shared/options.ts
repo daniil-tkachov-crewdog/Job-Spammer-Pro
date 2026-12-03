@@ -31,5 +31,6 @@ export const ENTRY_FIELD_OPTIONS: { value: EntryField; label: string }[] = [
   { value: 'location', label: 'Location' },
   { value: 'companies', label: 'Company name' },
   { value: 'jobTypes', label: 'Job type' },
-  { value: 'seniority', label: 'Seniority level' }
+  { value: 'seniority', label: 'Seniority level' },
+  { value: 'sector', label: 'Business sector' }
 ]

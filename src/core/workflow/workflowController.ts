@@ -19,6 +19,7 @@ function describe(c: SearchCriteria): string {
     `Companies: ${list(c.companies)}`,
     `Job type: ${list(c.jobTypes)}`,
     `Seniority: ${list(c.seniority)}`,
+    `Business sector: ${c.sector?.trim() || '—'}`,
     `Companies to find: ${c.companyCount}`
   ].join('\n')
 }

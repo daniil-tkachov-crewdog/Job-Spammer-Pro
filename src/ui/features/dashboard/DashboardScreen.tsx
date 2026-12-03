@@ -10,7 +10,7 @@ import { JOB_TYPE_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
 import type { SearchCriteria } from '../../../shared/types'
 import { api } from '../../hooks/useApi'
 
-const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [], companyCount: 10 }
+const EMPTY: SearchCriteria = { jobTitle: '', location: '', companies: [], jobTypes: [], seniority: [], sector: '', companyCount: 10 }
 
 export default function DashboardScreen() {
   const [criteria, setCriteria] = useState<SearchCriteria>(EMPTY)
@@ -47,6 +47,7 @@ export default function DashboardScreen() {
 
         <div className="grid grid-cols-2 gap-4">
           <CompanyCountField value={criteria.companyCount} onChange={(v) => set('companyCount', v)} />
+          <TextField label="Business sector" value={criteria.sector} onChange={(v) => set('sector', v)} placeholder="e.g. Hospitality, Engineering, Oil and Gas" />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
