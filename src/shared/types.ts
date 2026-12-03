@@ -29,7 +29,7 @@ export type EntryDataSettings = Record<EntryField, boolean>
 
 export type WorkflowStatus = 'idle' | 'running' | 'paused'
 
-export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai-match' | 'cv' | 'action-required'
+export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai' | 'ai-match' | 'cv' | 'action-required' | 'error'
 
 /** One line in the Logs screen. */
 export interface LogEntry {

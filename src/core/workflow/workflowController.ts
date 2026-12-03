@@ -1,8 +1,11 @@
-// Start / pause / resume / stop state machine for the job-search workflow.
-// STUB: only changes status and writes logs. Real steps (search → match → apply) will be orchestrated here.
+// Start / pause / resume / stop state machine for the job-search workflow, and the step runner.
+// Built steps: 1 "Get the entry data", 2 "Identify job sources". Every step writes its progress to the logs.
+// Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore } from '../logs/logStore'
 import { dashboardStore } from './dashboardStore'
+import { describeValues, getEntryData } from './steps/entryData'
+import { identifyJobSources } from './steps/jobSources'
 
 const list = (items: string[]): string => (items.length ? items.join(', ') : '—')
 
@@ -21,12 +24,51 @@ function describe(c: SearchCriteria): string {
 type Listener = (status: WorkflowStatus) => void
 
 let status: WorkflowStatus = 'idle'
+let abort: AbortController | null = null
+let resumeWaiter: (() => void) | null = null
 const listeners = new Set<Listener>()
 
 function setStatus(next: WorkflowStatus): WorkflowStatus {
   status = next
+  if (next !== 'paused') {
+    resumeWaiter?.()
+    resumeWaiter = null
+  }
   listeners.forEach((l) => l(status))
   return status
+}
+
+/** Waits while paused. Returns false if the run was stopped. */
+async function checkpoint(signal: AbortSignal): Promise<boolean> {
+  if (status === 'paused') await new Promise<void>((r) => (resumeWaiter = r))
+  return !signal.aborted
+}
+
+async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void> {
+  try {
+    if (!(await checkpoint(signal))) return
+    logStore.add('system', 'Step 1: Get the entry data')
+    const { values } = await getEntryData(criteria)
+    logStore.add('data', 'Entry data ready', describeValues(values))
+
+    if (!(await checkpoint(signal))) return
+    logStore.add('system', 'Step 2: Identify job sources')
+    const companies = await identifyJobSources(values, signal)
+    if (signal.aborted) return
+    if (!companies) {
+      logStore.add('error', 'Workflow ended: Identify job sources failed')
+      return
+    }
+
+    logStore.add('system', 'Workflow finished', 'Next steps (search, analyse, save) are not built yet.')
+  } catch (err) {
+    if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
+  } finally {
+    if (!signal.aborted) {
+      abort = null
+      setStatus('idle')
+    }
+  }
 }
 
 export const workflowController = {
@@ -37,12 +79,15 @@ export const workflowController = {
     void dashboardStore.save(criteria)
     logStore.add('data', 'Dashboard data saved', describe(criteria))
     logStore.add('system', `Workflow started: "${criteria.jobTitle}" in ${criteria.location}`)
-    return setStatus('running')
+    abort = new AbortController()
+    setStatus('running')
+    void run(criteria, abort.signal)
+    return status
   },
 
   pause(): WorkflowStatus {
     if (status !== 'running') return status
-    logStore.add('system', 'Workflow paused')
+    logStore.add('system', 'Workflow paused', 'Takes effect after the current step')
     return setStatus('paused')
   },
 
@@ -54,6 +99,8 @@ export const workflowController = {
 
   stop(): WorkflowStatus {
     if (status === 'idle') return status
+    abort?.abort()
+    abort = null
     logStore.add('system', 'Workflow stopped')
     return setStatus('idle')
   },
