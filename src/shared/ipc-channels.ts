@@ -24,6 +24,8 @@ export const IPC = {
   entryDataSave: 'workflow-settings:entry-data:save',
   candidateDataLoad: 'workflow-settings:candidate-data:load',
   candidateDataSave: 'workflow-settings:candidate-data:save',
+  formFieldsLoad: 'workflow-settings:form-fields:load',
+  formFieldsSave: 'workflow-settings:form-fields:save',
   textSettingLoad: 'workflow-settings:text:load',
   textSettingSave: 'workflow-settings:text:save',
   pdfCvLoad: 'workflow-settings:pdf-cv:load',

@@ -1,5 +1,5 @@
 // Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields, CV retention).
-import type { CandidateField, CvRetention, EntryField, JobSource, JobType, Seniority } from './types'
+import type { CandidateField, CvRetention, EntryField, FormField, JobSource, JobType, Seniority } from './types'
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
   { value: 'full-time', label: 'Full-time' },
@@ -52,6 +52,23 @@ export const CANDIDATE_FIELD_OPTIONS: { value: CandidateField; label: string }[]
   { value: 'certificates', label: 'Certificates' },
   { value: 'languages', label: 'Languages' },
   { value: 'careerChangeMode', label: 'Career change mode' }
+]
+
+/** Account → Personal Information fields shown in the "Fill up the forms" step settings. */
+export const FORM_FIELD_OPTIONS: { value: FormField; label: string }[] = [
+  { value: 'gender', label: 'Gender' },
+  { value: 'genderSameAsBirth', label: 'Is your gender the same as assigned at birth?' },
+  { value: 'pronouns', label: 'Pronouns' },
+  { value: 'sexuality', label: 'Sexuality' },
+  { value: 'nationality', label: 'Nationality' },
+  { value: 'ethnicity', label: 'Ethnicity / Race' },
+  { value: 'age', label: 'Age' },
+  { value: 'religion', label: 'Religion' },
+  { value: 'maritalStatus', label: 'Marital status' },
+  { value: 'disability', label: 'Disability' },
+  { value: 'veteranStatus', label: 'Veteran status' },
+  { value: 'caringResponsibilities', label: 'Caring responsibilities' },
+  { value: 'socioEconomicBackground', label: 'Socio-economic background' }
 ]
 
 /** "Keep CVs for" options of the Generate PDF CV step. */

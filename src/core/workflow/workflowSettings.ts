@@ -1,23 +1,28 @@
 // Saves and loads the per-step settings of the workflow (Settings → Workflow → step settings pop-ups).
 // "Get the entry data": which Dashboard fields are used in the job search.
 // "Get candidate's data": which CV tab fields are used in CV generation.
+// "Fill up the forms": which Personal Information fields are used to fill application forms.
 // "Generate PDF customised CV": CV storage folder, ID in file name, how long CVs are kept.
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
-import type { CandidateDataSettings, EntryDataSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
+import type { CandidateDataSettings, EntryDataSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
 import { CUSTOMISE_CV_PROMPT_TEMPLATE, JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
-import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS } from '../../shared/options'
+import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS, FORM_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
 
 const ENTRY_DATA_KEY = 'workflow-entry-data'
 const PDF_CV_KEY = 'workflow-pdf-cv'
 const CANDIDATE_DATA_KEY = 'workflow-candidate-data'
+const FORM_FIELDS_KEY = 'workflow-form-fields'
 
 /** Default: every CV field is used. */
 const DEFAULT_CANDIDATE_DATA = Object.fromEntries(CANDIDATE_FIELD_OPTIONS.map((o) => [o.value, true])) as CandidateDataSettings
 
-const DEFAULT_PDF_CV: PdfCvSettings = { storage: 'app', folder: '', idGeneration: true, retention: '30d' }
+/** Default: every Personal Information field is used. */
+const DEFAULT_FORM_FIELDS = Object.fromEntries(FORM_FIELD_OPTIONS.map((o) => [o.value, true])) as FormFieldsSettings
+
+const DEFAULT_PDF_CV:PdfCvSettings = { storage: 'app', folder: '', idGeneration: true, retention: '30d' }
 
 /** Default: every field is used. */
 const DEFAULT_ENTRY_DATA = Object.fromEntries(ENTRY_FIELD_OPTIONS.map((o) => [o.value, true])) as EntryDataSettings
@@ -61,6 +66,16 @@ export const workflowSettings = {
     await localStore.write(CANDIDATE_DATA_KEY, settings)
     const used = CANDIDATE_FIELD_OPTIONS.filter((o) => settings[o.value]).map((o) => o.label)
     logStore.add('system', "Workflow settings saved: Get candidate's data", `Used fields: ${used.length ? used.join(', ') : 'none'}`)
+  },
+
+  async loadFormFields(): Promise<FormFieldsSettings> {
+    return { ...DEFAULT_FORM_FIELDS, ...(await localStore.read<Partial<FormFieldsSettings>>(FORM_FIELDS_KEY)) }
+  },
+
+  async saveFormFields(settings: FormFieldsSettings): Promise<void> {
+    await localStore.write(FORM_FIELDS_KEY, settings)
+    const used = FORM_FIELD_OPTIONS.filter((o) => settings[o.value]).map((o) => o.label)
+    logStore.add('system', 'Workflow settings saved: Fill up the forms', `Used fields: ${used.length ? used.join(', ') : 'none'}`)
   },
 
   async loadPdfCv(): Promise<PdfCvSettings> {

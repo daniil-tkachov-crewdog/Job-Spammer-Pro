@@ -85,6 +85,12 @@ export interface PersonalInfo {
   socioEconomicBackground: string
 }
 
+/** Personal Information fields that can be used to fill application forms ("Fill up the forms" step). */
+export type FormField = keyof PersonalInfo
+
+/** Which Personal Information fields are used to fill application forms. */
+export type FormFieldsSettings = Record<FormField, boolean>
+
 /** A generated CV PDF listed in Account → Storage. */
 export interface CvFile {
   id: string
@@ -197,6 +203,8 @@ export interface Api {
     saveEntryData(settings: EntryDataSettings): Promise<void>
     loadCandidateData(): Promise<CandidateDataSettings>
     saveCandidateData(settings: CandidateDataSettings): Promise<void>
+    loadFormFields(): Promise<FormFieldsSettings>
+    saveFormFields(settings: FormFieldsSettings): Promise<void>
     loadText(key: WorkflowTextSetting): Promise<string>
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
     loadPdfCv(): Promise<PdfCvSettings>

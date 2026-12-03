@@ -9,6 +9,7 @@ import Modal from '../../components/Modal'
 import EntryDataSettings from './EntryDataSettings'
 import PdfCvSettings from './PdfCvSettings'
 import CandidateDataSettings from './CandidateDataSettings'
+import FormFieldsSettings from './FormFieldsSettings'
 import TextSettingEditor from './TextSettingEditor'
 import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
 import type { JobSource } from '../../../shared/types'
@@ -18,7 +19,8 @@ const JOB_SOURCES_STEP = 'Identify job sources'
 const WEB_SEARCH_STEP = 'Run web search query'
 const CANDIDATE_DATA_STEP = "Get candidate's data"
 const CUSTOMISE_CV_STEP = 'Customise the CV'
-const PDF_CV_STEP = 'Generate PDF customised CV and prepare it for the application process'
+const FILL_FORMS_STEP = 'Fill up the forms'
+const PDF_CV_STEP ='Generate PDF customised CV and prepare it for the application process'
 
 const SEARCH_STEPS = [
   ENTRY_DATA_STEP,
@@ -37,7 +39,7 @@ const CV_STEPS = [
 
 const APPLY_STEPS = [
   'Click the Apply button',
-  'Fill up the forms',
+  FILL_FORMS_STEP,
   'Upload CV file',
   'Finish application process'
 ]
@@ -95,6 +97,8 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
         <EntryDataSettings onSaved={onClose} />
       ) : step === CANDIDATE_DATA_STEP ? (
         <CandidateDataSettings onSaved={onClose} />
+      ) : step === FILL_FORMS_STEP ? (
+        <FormFieldsSettings onSaved={onClose} />
       ) : step === CUSTOMISE_CV_STEP ? (
         <TextSettingEditor
           setting="customiseCvPrompt"
