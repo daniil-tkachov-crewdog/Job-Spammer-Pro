@@ -51,9 +51,28 @@ export interface LogEntry {
 export interface CVProfile {
   name: string
   phone: string
+  email: string
   location: string
   nationality: string
   latestJobTitle: string
+  /** Work experience blocks; the first one is the latest company. */
+  experience: CVExperience[]
+  education: string
+  certificates: string
+  languages: string
+  /** AI writes the CV assuming no experience in the target field. */
+  careerChangeMode: boolean
+}
+
+/** One company block on the CV screen. */
+export interface CVExperience {
+  companyName: string
+  location: string
+  companyDescription: string
+  role: string
+  /** When true, AI writes the role description instead of `role`. */
+  aiGenerateRole: boolean
+  years: string
 }
 
 /** OpenAI connection state shown by the AI connectors status dot. */
