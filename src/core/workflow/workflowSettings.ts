@@ -1,16 +1,21 @@
 // Saves and loads the per-step settings of the workflow (Settings → Workflow → step settings pop-ups).
 // "Get the entry data": which Dashboard fields are used in the job search.
+// "Get candidate's data": which CV tab fields are used in CV generation.
 // "Generate PDF customised CV": CV storage folder, ID in file name, how long CVs are kept.
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
-import type { EntryDataSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
+import type { CandidateDataSettings, EntryDataSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
 import { JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
-import { CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS } from '../../shared/options'
+import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
 
 const ENTRY_DATA_KEY = 'workflow-entry-data'
 const PDF_CV_KEY = 'workflow-pdf-cv'
+const CANDIDATE_DATA_KEY = 'workflow-candidate-data'
+
+/** Default: every CV field is used. */
+const DEFAULT_CANDIDATE_DATA = Object.fromEntries(CANDIDATE_FIELD_OPTIONS.map((o) => [o.value, true])) as CandidateDataSettings
 
 const DEFAULT_PDF_CV: PdfCvSettings = { storage: 'app', folder: '', idGeneration: true, retention: '30d' }
 
@@ -45,6 +50,16 @@ export const workflowSettings = {
     await localStore.write(ENTRY_DATA_KEY, settings)
     const used = ENTRY_FIELD_OPTIONS.filter((o) => settings[o.value]).map((o) => o.label)
     logStore.add('system', 'Workflow settings saved: Get the entry data', `Used fields: ${used.length ? used.join(', ') : 'none'}`)
+  },
+
+  async loadCandidateData(): Promise<CandidateDataSettings> {
+    return { ...DEFAULT_CANDIDATE_DATA, ...(await localStore.read<Partial<CandidateDataSettings>>(CANDIDATE_DATA_KEY)) }
+  },
+
+  async saveCandidateData(settings: CandidateDataSettings): Promise<void> {
+    await localStore.write(CANDIDATE_DATA_KEY, settings)
+    const used = CANDIDATE_FIELD_OPTIONS.filter((o) => settings[o.value]).map((o) => o.label)
+    logStore.add('system', "Workflow settings saved: Get candidate's data", `Used fields: ${used.length ? used.join(', ') : 'none'}`)
   },
 
   async loadPdfCv(): Promise<PdfCvSettings> {

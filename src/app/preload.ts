@@ -38,6 +38,8 @@ const api: Api = {
   workflowSettings: {
     loadEntryData: () => ipcRenderer.invoke(IPC.entryDataLoad),
     saveEntryData: (settings) => ipcRenderer.invoke(IPC.entryDataSave, settings),
+    loadCandidateData: () => ipcRenderer.invoke(IPC.candidateDataLoad),
+    saveCandidateData: (settings) => ipcRenderer.invoke(IPC.candidateDataSave, settings),
     loadText: (key) => ipcRenderer.invoke(IPC.textSettingLoad, key),
     saveText: (key, value) => ipcRenderer.invoke(IPC.textSettingSave, key, value),
     loadPdfCv: () => ipcRenderer.invoke(IPC.pdfCvLoad),

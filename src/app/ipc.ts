@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CVProfile, EntryDataSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CandidateDataSettings, CVProfile, EntryDataSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -46,6 +46,8 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.dashboardSave, (_e, c: SearchCriteria) => dashboardStore.save(c))
   ipcMain.handle(IPC.entryDataLoad, () => workflowSettings.loadEntryData())
   ipcMain.handle(IPC.entryDataSave, (_e, s: EntryDataSettings) => workflowSettings.saveEntryData(s))
+  ipcMain.handle(IPC.candidateDataLoad, () => workflowSettings.loadCandidateData())
+  ipcMain.handle(IPC.candidateDataSave, (_e, s: CandidateDataSettings) => workflowSettings.saveCandidateData(s))
   ipcMain.handle(IPC.textSettingLoad, (_e, k: WorkflowTextSetting) => workflowSettings.loadText(k))
   ipcMain.handle(IPC.textSettingSave, (_e, k: WorkflowTextSetting, v: string) => workflowSettings.saveText(k, v))
   ipcMain.handle(IPC.pdfCvLoad, () => workflowSettings.loadPdfCv())

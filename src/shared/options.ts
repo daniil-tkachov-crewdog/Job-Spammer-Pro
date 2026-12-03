@@ -1,5 +1,5 @@
 // Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields, CV retention).
-import type { CvRetention, EntryField, JobSource, JobType, Seniority } from './types'
+import type { CandidateField, CvRetention, EntryField, JobSource, JobType, Seniority } from './types'
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
   { value: 'full-time', label: 'Full-time' },
@@ -33,6 +33,25 @@ export const ENTRY_FIELD_OPTIONS: { value: EntryField; label: string }[] = [
   { value: 'jobTypes', label: 'Job type' },
   { value: 'seniority', label: 'Seniority level' },
   { value: 'sector', label: 'Business sector' }
+]
+
+/** CV tab fields shown in the "Get candidate's data" step settings. */
+export const CANDIDATE_FIELD_OPTIONS: { value: CandidateField; label: string }[] = [
+  { value: 'name', label: 'Name' },
+  { value: 'phone', label: 'Phone number' },
+  { value: 'email', label: 'Email' },
+  { value: 'location', label: 'Location' },
+  { value: 'nationality', label: 'Nationality' },
+  { value: 'jobTitle', label: 'Experience: Job title' },
+  { value: 'companyName', label: 'Experience: Company name' },
+  { value: 'companyLocation', label: 'Experience: Location' },
+  { value: 'companyDescription', label: 'Experience: What the company does' },
+  { value: 'role', label: 'Experience: Role description' },
+  { value: 'years', label: 'Experience: Years at the company' },
+  { value: 'education', label: 'Education' },
+  { value: 'certificates', label: 'Certificates' },
+  { value: 'languages', label: 'Languages' },
+  { value: 'careerChangeMode', label: 'Career change mode' }
 ]
 
 /** "Keep CVs for" options of the Generate PDF CV step. */

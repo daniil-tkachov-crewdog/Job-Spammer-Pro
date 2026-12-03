@@ -29,6 +29,27 @@ export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinks
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>
 
+/** CV tab fields that can be used in CV generation ("Get candidate's data" step). */
+export type CandidateField =
+  | 'name'
+  | 'phone'
+  | 'email'
+  | 'location'
+  | 'nationality'
+  | 'jobTitle'
+  | 'companyName'
+  | 'companyLocation'
+  | 'companyDescription'
+  | 'role'
+  | 'years'
+  | 'education'
+  | 'certificates'
+  | 'languages'
+  | 'careerChangeMode'
+
+/** Which CV tab fields are used in CV generation. */
+export type CandidateDataSettings = Record<CandidateField, boolean>
+
 export type WorkflowStatus = 'idle' | 'running' | 'paused'
 
 export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai' | 'ai-match' | 'cv' | 'action-required' | 'error'
@@ -156,6 +177,8 @@ export interface Api {
   workflowSettings: {
     loadEntryData(): Promise<EntryDataSettings>
     saveEntryData(settings: EntryDataSettings): Promise<void>
+    loadCandidateData(): Promise<CandidateDataSettings>
+    saveCandidateData(settings: CandidateDataSettings): Promise<void>
     loadText(key: WorkflowTextSetting): Promise<string>
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
     loadPdfCv(): Promise<PdfCvSettings>
