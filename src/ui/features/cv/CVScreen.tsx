@@ -10,9 +10,10 @@ import ScreenHeader from '../../components/ScreenHeader'
 import { api } from '../../hooks/useApi'
 import type { CVExperience, CVProfile } from '../../../shared/types'
 
-type TextKey = 'name' | 'phone' | 'email' | 'location' | 'nationality' | 'latestJobTitle' | 'education' | 'certificates' | 'languages'
+type TextKey = 'name' | 'phone' | 'email' | 'location' | 'nationality' | 'education' | 'certificates' | 'languages'
 
 const EMPTY_EXPERIENCE: CVExperience = {
+  jobTitle: '',
   companyName: '',
   location: '',
   companyDescription: '',
@@ -27,14 +28,13 @@ const EMPTY: CVProfile = {
   email: '',
   location: '',
   nationality: '',
-  latestJobTitle: '',
   experience: [EMPTY_EXPERIENCE],
   education: '',
   certificates: '',
   languages: '',
   careerChangeMode: true
 }
-const REQUIRED: TextKey[] = ['name', 'phone', 'latestJobTitle']
+const REQUIRED: TextKey[] = ['name', 'phone']
 
 const CAREER_CHANGE_HELP =
   'In this mode AI generates your CV assuming you have no experience in the field you are applying for, ' +
@@ -42,15 +42,18 @@ const CAREER_CHANGE_HELP =
 
 export default function CVScreen() {
   const [profile, setProfile] = useState<CVProfile>(EMPTY)
-  const [errors, setErrors] = useState<Partial<Record<TextKey, string>>>({})
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     // Merge with defaults so profiles saved before new fields existed still load.
     api.cv.load().then((p) => {
       if (!p) return
-      const experience = p.experience?.length ? p.experience.map((e) => ({ ...EMPTY_EXPERIENCE, ...e })) : EMPTY.experience
-      setProfile({ ...EMPTY, ...p, experience })
+      const { latestJobTitle, ...rest } = p as CVProfile & { latestJobTitle?: string }
+      const experience = rest.experience?.length ? rest.experience.map((e) => ({ ...EMPTY_EXPERIENCE, ...e })) : EMPTY.experience
+      // Older profiles kept the job title at the top level; move it into the first company.
+      if (latestJobTitle && !experience[0].jobTitle) experience[0] = { ...experience[0], jobTitle: latestJobTitle }
+      setProfile({ ...EMPTY, ...rest, experience })
     })
   }, [])
 
@@ -64,14 +67,22 @@ export default function CVScreen() {
     setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  const setExp = (i: number, patch: Partial<CVExperience>) =>
+  const setExp = (i: number, patch: Partial<CVExperience>) => {
     update({ experience: profile.experience.map((e, j) => (j === i ? { ...e, ...patch } : e)) })
+    if ('jobTitle' in patch) setErrors((e) => ({ ...e, [`jobTitle${i}`]: undefined }))
+  }
 
   const addExp = () => update({ experience: [...profile.experience, EMPTY_EXPERIENCE] })
-  const removeExp = (i: number) => update({ experience: profile.experience.filter((_, j) => j !== i) })
+  const removeExp = (i: number) => {
+    update({ experience: profile.experience.filter((_, j) => j !== i) })
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith('jobTitle'))))
+  }
 
   const save = async () => {
-    const missing = Object.fromEntries(REQUIRED.filter((k) => !profile[k].trim()).map((k) => [k, 'Required']))
+    const missing: Record<string, string> = Object.fromEntries(REQUIRED.filter((k) => !profile[k].trim()).map((k) => [k, 'Required']))
+    profile.experience.forEach((e, i) => {
+      if (!e.jobTitle.trim()) missing[`jobTitle${i}`] = 'Required'
+    })
     setErrors(missing)
     if (Object.keys(missing).length) return
     await api.cv.save(profile)
@@ -90,7 +101,6 @@ export default function CVScreen() {
           <TextField label="Location" value={profile.location} onChange={set('location')} />
           <TextField label="Nationality" value={profile.nationality} onChange={set('nationality')} />
         </div>
-        <TextField label="Latest job title" required value={profile.latestJobTitle} onChange={set('latestJobTitle')} error={errors.latestJobTitle} />
       </div>
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Experience</h2>
@@ -106,8 +116,10 @@ export default function CVScreen() {
               )}
             </div>
             <div className="grid grid-cols-2 gap-4">
+              <TextField label="Job title" required value={exp.jobTitle} onChange={(v) => setExp(i, { jobTitle: v })} error={errors[`jobTitle${i}`]} />
               <TextField label="Company name" value={exp.companyName} onChange={(v) => setExp(i, { companyName: v })} />
               <TextField label="Location" value={exp.location} onChange={(v) => setExp(i, { location: v })} />
+              <TextField label="Years at the company" type="number" min={0} step={0.5} value={exp.years} onChange={(v) => setExp(i, { years: v })} />
             </div>
             <TextArea label="What the company does" value={exp.companyDescription} onChange={(v) => setExp(i, { companyDescription: v })} />
             <div className="flex flex-col gap-2">
@@ -119,9 +131,6 @@ export default function CVScreen() {
                 placeholder={exp.aiGenerateRole ? 'AI will generate this' : undefined}
               />
               <Switch label="Let AI generate this" checked={exp.aiGenerateRole} onChange={(v) => setExp(i, { aiGenerateRole: v })} />
-            </div>
-            <div className="w-40">
-              <TextField label="Years at the company" type="number" min={0} step={0.5} value={exp.years} onChange={(v) => setExp(i, { years: v })} />
             </div>
           </div>
         ))}

@@ -54,7 +54,6 @@ export interface CVProfile {
   email: string
   location: string
   nationality: string
-  latestJobTitle: string
   /** Work experience blocks; the first one is the latest company. */
   experience: CVExperience[]
   education: string
@@ -66,6 +65,7 @@ export interface CVProfile {
 
 /** One company block on the CV screen. */
 export interface CVExperience {
+  jobTitle: string
   companyName: string
   location: string
   companyDescription: string
