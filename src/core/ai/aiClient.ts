@@ -20,14 +20,20 @@ export const aiClient = {
     const webSearch = await aiSettings.getWebSearch()
 
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
-    const res = await fetch(URL, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, input: prompt, ...(webSearch ? { tools: [{ type: 'web_search' }] } : {}) }),
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-    })
-
-    const body = (await res.json().catch(() => null)) as ResponsesBody | null
+    let res: Response
+    let body: ResponsesBody | null
+    try {
+      res = await fetch(URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, input: prompt, ...(webSearch ? { tools: [{ type: 'web_search' }] } : {}) }),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      })
+      body = (await res.json().catch(() => null)) as ResponsesBody | null
+    } catch (err) {
+      if (timeout.aborted && !signal?.aborted) throw new Error(`Timed out: no answer from OpenAI after ${TIMEOUT_MS / 1000}s (model ${model})`)
+      throw new Error(`Could not reach OpenAI: ${err instanceof Error ? err.message : String(err)}`)
+    }
     if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}: ${body?.error?.message ?? res.statusText}`)
 
     const output = (body?.output ?? [])

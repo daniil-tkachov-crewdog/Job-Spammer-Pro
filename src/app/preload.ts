@@ -20,7 +20,8 @@ const api: Api = {
   },
   logs: {
     list: () => ipcRenderer.invoke(IPC.logsList),
-    onNew: (cb) => subscribe<LogEntry>(IPC.logsNew, cb)
+    onNew: (cb) => subscribe<LogEntry>(IPC.logsNew, cb),
+    onUpdate: (cb) => subscribe<LogEntry>(IPC.logsUpdate, cb)
   },
   cv: {
     load: () => ipcRenderer.invoke(IPC.cvLoad),

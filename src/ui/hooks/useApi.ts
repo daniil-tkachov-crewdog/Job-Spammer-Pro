@@ -17,7 +17,12 @@ export function useLogs(): LogEntry[] {
   const [logs, setLogs] = useState<LogEntry[]>([])
   useEffect(() => {
     api.logs.list().then(setLogs)
-    return api.logs.onNew((e) => setLogs((prev) => [...prev, e]))
+    const offNew = api.logs.onNew((e) => setLogs((prev) => [...prev, e]))
+    const offUpdate = api.logs.onUpdate((e) => setLogs((prev) => prev.map((l) => (l.id === e.id ? e : l))))
+    return () => {
+      offNew()
+      offUpdate()
+    }
   }, [])
   return logs
 }

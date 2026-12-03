@@ -17,6 +17,7 @@ export function registerIpc(win: BrowserWindow): void {
   // Core → UI events
   workflowController.onStatusChange((s) => !win.isDestroyed() && win.webContents.send(IPC.workflowStatusChanged, s))
   logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, e))
+  logStore.onUpdate((e) => !win.isDestroyed() && win.webContents.send(IPC.logsUpdate, e))
   browserController.onActionRequired((m) => !win.isDestroyed() && win.webContents.send(IPC.browserActionRequired, m))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
 

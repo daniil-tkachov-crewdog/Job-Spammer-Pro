@@ -32,14 +32,16 @@ function parseCompanies(output: string): Company[] {
 export async function identifyJobSources(values: EntryValues, signal: AbortSignal): Promise<Company[] | null> {
   const prompt = fillTemplate(await workflowSettings.loadText('jobSourcesPrompt'), values)
 
-  logStore.add('ai', 'AI task started: Identify job sources', prompt)
+  const task = logStore.task('ai', 'AI task: Identify job sources', prompt)
   let output: string
   try {
     const res = await aiClient.ask(prompt, signal)
     output = res.output
+    task.end('done')
     logStore.add('ai', `AI output (${res.model}${res.webSearch ? ', web search on' : ''})`, output)
   } catch (err) {
     if (signal.aborted) return null
+    task.end('failed')
     logStore.add('error', 'AI task failed: Identify job sources', err instanceof Error ? err.message : String(err))
     return null
   }

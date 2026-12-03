@@ -33,13 +33,18 @@ export type WorkflowStatus = 'idle' | 'running' | 'paused'
 
 export type LogType = 'system' | 'search' | 'link' | 'data' | 'ai' | 'ai-match' | 'cv' | 'action-required' | 'error'
 
-/** One line in the Logs screen. */
+export type TaskOutcome = 'done' | 'failed' | 'stopped' | 'interrupted'
+
+/** One line in the Logs screen. Timed tasks have `startedAt`; while `endedAt` is missing the UI shows a live timer. */
 export interface LogEntry {
   id: string
   timestamp: number
   type: LogType
   message: string
   details?: string
+  startedAt?: number
+  endedAt?: number
+  outcome?: TaskOutcome
 }
 
 /** User profile used to generate CVs (CV screen). */
@@ -81,6 +86,8 @@ export interface Api {
   logs: {
     list(): Promise<LogEntry[]>
     onNew(cb: (entry: LogEntry) => void): () => void
+    /** A timed task entry changed (finished / details updated). */
+    onUpdate(cb: (entry: LogEntry) => void): () => void
   }
   cv: {
     load(): Promise<CVProfile | null>

@@ -60,23 +60,24 @@ async function test(): Promise<void> {
   models = []
   if (!key) return setStatus('missing')
   await setStatus('checking')
+  const task = logStore.task('system', 'AI connector: checking OpenAI connection')
   try {
     const res = await fetch(TEST_URL, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) })
     if (res.ok) {
       const body = (await res.json()) as { data?: { id: string }[] }
       models = (body.data ?? []).map((m) => m.id).sort()
       await setStatus('connected')
-      logStore.add('system', 'AI connector: OpenAI connection OK', `${models.length} models available`)
+      task.end('done', { message: 'AI connector: OpenAI connection OK', details: `${models.length} models available` })
     } else if (res.status === 401 || res.status === 403) {
       await setStatus('invalid', 'OpenAI rejected the API key')
-      logStore.add('system', 'AI connector: OpenAI rejected the API key', `HTTP ${res.status}`)
+      task.end('failed', { message: 'AI connector: OpenAI rejected the API key', details: `HTTP ${res.status}` })
     } else {
       await setStatus('unverified', `OpenAI returned HTTP ${res.status}`)
-      logStore.add('system', 'AI connector: could not verify the key', `HTTP ${res.status}`)
+      task.end('failed', { message: 'AI connector: could not verify the key', details: `HTTP ${res.status}` })
     }
   } catch (err) {
     await setStatus('unverified', 'Could not reach OpenAI')
-    logStore.add('system', 'AI connector: could not reach OpenAI', String(err))
+    task.end('failed', { message: 'AI connector: could not reach OpenAI', details: String(err) })
   }
 }
 

@@ -10,6 +10,7 @@ export const IPC = {
   workflowStatusChanged: 'workflow:status-changed', // main → UI event
   logsList: 'logs:list',
   logsNew: 'logs:new', // main → UI event
+  logsUpdate: 'logs:update', // main → UI event
   cvLoad: 'cv:load',
   cvSave: 'cv:save',
   dashboardLoad: 'dashboard:load',

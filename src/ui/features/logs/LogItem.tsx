@@ -1,6 +1,7 @@
-// One log row: time, colored type badge + icon, message and optional details.
-import { AlertTriangle, Brain, Database, FileText, Info, Link2, Search, Sparkles, XCircle, type LucideIcon } from 'lucide-react'
-import type { LogEntry, LogType } from '../../../shared/types'
+// One log row: time, colored type badge + icon, message, optional details and — for timed tasks — a live duration.
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Brain, Timer, Database, FileText, Info, Link2, Search, Sparkles, XCircle, type LucideIcon } from 'lucide-react'
+import type { LogEntry, LogType, TaskOutcome } from '../../../shared/types'
 
 const TYPE_STYLE: Record<LogType, { label: string; icon: LucideIcon; color: string }> = {
   system: { label: 'System', icon: Info, color: 'text-muted' },
@@ -12,6 +13,51 @@ const TYPE_STYLE: Record<LogType, { label: string; icon: LucideIcon; color: stri
   cv: { label: 'CV used', icon: FileText, color: 'text-success' },
   'action-required': { label: 'Action required', icon: AlertTriangle, color: 'text-warning' },
   error: { label: 'Error', icon: XCircle, color: 'text-danger' }
+}
+
+const OUTCOME: Record<TaskOutcome, { label: string; color: string }> = {
+  done: { label: 'took', color: 'text-success' },
+  failed: { label: 'failed after', color: 'text-danger' },
+  stopped: { label: 'stopped after', color: 'text-muted' },
+  interrupted: { label: 'interrupted', color: 'text-muted' }
+}
+
+function formatDuration(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ${s % 60}s`
+  return `${Math.floor(m / 60)}h ${m % 60}m`
+}
+
+/** Live "12s" counter while the task runs; final duration once it ends. */
+function Duration({ entry }: { entry: LogEntry }) {
+  const running = !entry.endedAt && !entry.outcome
+  const [now, setNow] = useState(Date.now())
+
+  useEffect(() => {
+    if (!running) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [running])
+
+  if (!entry.startedAt) return null
+  if (running) {
+    return (
+      <span className="flex shrink-0 items-center gap-1 font-mono text-xs text-accent">
+        <Timer size={14} className="animate-pulse" />
+        {formatDuration(now - entry.startedAt)}
+      </span>
+    )
+  }
+  const o = OUTCOME[entry.outcome ?? 'done']
+  return (
+    <span className={`flex shrink-0 items-center gap-1 font-mono text-xs ${o.color}`}>
+      <Timer size={14} />
+      {o.label}
+      {entry.endedAt ? ` ${formatDuration(entry.endedAt - entry.startedAt)}` : ''}
+    </span>
+  )
 }
 
 export default function LogItem({ entry }: { entry: LogEntry }) {
@@ -32,7 +78,8 @@ export default function LogItem({ entry }: { entry: LogEntry }) {
       <Icon size={18} className={`mt-0.5 shrink-0 ${t.color}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className={`text-xs font-semibold uppercase tracking-wide ${t.color}`}>{t.label}</span>
+          <span className={`flex-1 text-xs font-semibold uppercase tracking-wide ${t.color}`}>{t.label}</span>
+          <Duration entry={entry} />
         </div>
         <p className="text-sm">{entry.message}</p>
         {entry.details && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted">{entry.details}</p>}

@@ -3,7 +3,7 @@
 // Every step writes its progress to the logs.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
-import { logStore } from '../logs/logStore'
+import { logStore, type LogTask } from '../logs/logStore'
 import { dashboardStore } from './dashboardStore'
 import { describeValues, getEntryData } from './steps/entryData'
 import { identifyJobSources } from './steps/jobSources'
@@ -28,6 +28,7 @@ type Listener = (status: WorkflowStatus) => void
 
 let status: WorkflowStatus = 'idle'
 let abort: AbortController | null = null
+let workflowTask: LogTask | null = null
 let resumeWaiter: (() => void) | null = null
 const listeners = new Set<Listener>()
 
@@ -48,33 +49,42 @@ async function checkpoint(signal: AbortSignal): Promise<boolean> {
 }
 
 async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void> {
+  let ok = false
   try {
     if (!(await checkpoint(signal))) return
-    logStore.add('system', 'Step 1: Get the entry data')
+    const step1 = logStore.task('system', 'Step 1: Get the entry data')
     const { values, lists } = await getEntryData(criteria)
+    step1.end()
     logStore.add('data', 'Entry data ready', describeValues(values))
 
     if (!(await checkpoint(signal))) return
-    logStore.add('system', 'Step 2: Identify job sources')
+    const step2 = logStore.task('system', 'Step 2: Identify job sources')
     const companies = await identifyJobSources(values, signal)
     if (signal.aborted) return
     if (!companies) {
+      step2.end('failed')
       logStore.add('error', 'Workflow ended: Identify job sources failed')
       return
     }
+    step2.end()
 
     if (!(await checkpoint(signal))) return
-    logStore.add('system', 'Step 3: Run web search query', `${companies.length} searches — watch them in the Browser tab`)
+    const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} searches — watch them in the Browser tab`)
     const results = await runWebSearch(companies, lists, signal, () => checkpoint(signal))
     if (signal.aborted) return
+    step3.end()
     const total = results.reduce((n, r) => n + r.links.length, 0)
     logStore.add('data', `Web search done: ${total} links from ${results.length}/${companies.length} searches`)
 
-    logStore.add('system', 'Workflow finished', 'Next steps (analyse, save) are not built yet.')
+    ok = true
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
   } finally {
     if (!signal.aborted) {
+      // Close any step still open after an error, then the workflow itself.
+      logStore.endAll('failed')
+      if (ok) workflowTask?.end('done', { details: 'Next steps (analyse, save) are not built yet.' })
+      workflowTask = null
       abort = null
       setStatus('idle')
     }
@@ -88,7 +98,7 @@ export const workflowController = {
     if (status !== 'idle') return status
     void dashboardStore.save(criteria)
     logStore.add('data', 'Dashboard data saved', describe(criteria))
-    logStore.add('system', `Workflow started: "${criteria.jobTitle}" in ${criteria.location}`)
+    workflowTask = logStore.task('system', `Workflow: "${criteria.jobTitle}" in ${criteria.location}`)
     abort = new AbortController()
     setStatus('running')
     void run(criteria, abort.signal)
@@ -111,6 +121,8 @@ export const workflowController = {
     if (status === 'idle') return status
     abort?.abort()
     abort = null
+    logStore.endAll('stopped')
+    workflowTask = null
     logStore.add('system', 'Workflow stopped')
     return setStatus('idle')
   },

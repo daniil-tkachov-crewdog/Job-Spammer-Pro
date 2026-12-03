@@ -55,27 +55,30 @@ export async function runWebSearch(
     if (signal.aborted) break
 
     const query = buildSearchQuery(template, lists, company)
-    logStore.add('search', `Google search ${i + 1}/${companies.length}: ${company.name}`, query)
+    const task = logStore.task('search', `Google search ${i + 1}/${companies.length}: ${company.name}`, query)
 
     try {
       await browserController.navigate(`https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en`)
 
       if (await isBlocked()) {
-        logStore.add('action-required', 'Google needs you: solve the captcha / accept the page in the Browser tab', await browserController.url())
+        const wait = logStore.task('action-required', 'Google needs you: solve the captcha / accept the page in the Browser tab', await browserController.url())
         const ok = await browserController.waitForUser(
           'Google is asking for a check. Complete it here — the search continues automatically.',
           async () => !(await isBlocked()) && (await browserController.run<boolean>(RESULTS_READY_JS)),
           signal
         )
         if (!ok) break
+        wait.end('done')
         logStore.add('system', 'Google check done, search continues')
       }
 
       const links = await browserController.run<string[]>(EXTRACT_LINKS_JS)
+      task.end('done')
       results.push({ company, query, links })
       logStore.add('data', `${links.length} links found: ${company.name}`, links.length ? links.join('\n') : 'No results')
     } catch (err) {
       if (signal.aborted) break
+      task.end('failed')
       logStore.add('error', `Google search failed: ${company.name}`, err instanceof Error ? err.message : String(err))
     }
   }
