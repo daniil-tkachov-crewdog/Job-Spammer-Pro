@@ -6,9 +6,11 @@ interface Props {
   title: string
   onClose: () => void
   children: ReactNode
+  /** Wider window, e.g. for the PDF viewer. */
+  wide?: boolean
 }
 
-export default function Modal({ title, onClose, children }: Props) {
+export default function Modal({ title, onClose, children, wide }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -20,7 +22,7 @@ export default function Modal({ title, onClose, children }: Props) {
       <div
         role="dialog"
         aria-modal="true"
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-border bg-surface shadow-2xl"
+        className={`flex max-h-[85vh] w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} flex-col rounded-xl border border-border bg-surface shadow-2xl`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between border-b border-border px-6 py-4">

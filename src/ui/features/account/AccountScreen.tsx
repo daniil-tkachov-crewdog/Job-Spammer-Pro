@@ -1,19 +1,22 @@
-// Account screen: menu of account sections (Personal Information, ...). Opens the selected section in place.
+// Account screen: menu of account sections (Personal Information, Storage). Opens the selected section in place.
 import { useState } from 'react'
-import { ChevronRight, UserRound, type LucideIcon } from 'lucide-react'
+import { ChevronRight, FolderOpen, UserRound, type LucideIcon } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import PersonalInfoScreen from './PersonalInfoScreen'
+import StorageScreen from './StorageScreen'
 
-type View = 'menu' | 'personal'
+type View = 'menu' | 'personal' | 'storage'
 
 const MENU: { view: Exclude<View, 'menu'>; label: string; icon: LucideIcon }[] = [
-  { view: 'personal', label: 'Personal Information', icon: UserRound }
+  { view: 'personal', label: 'Personal Information', icon: UserRound },
+  { view: 'storage', label: 'Storage', icon: FolderOpen }
 ]
 
 export default function AccountScreen() {
   const [view, setView] = useState<View>('menu')
 
   if (view === 'personal') return <PersonalInfoScreen onBack={() => setView('menu')} />
+  if (view === 'storage') return <StorageScreen onBack={() => setView('menu')} />
 
   return (
     <div className="mx-auto max-w-3xl p-8">

@@ -13,6 +13,9 @@ export const IPC = {
   logsUpdate: 'logs:update', // main → UI event
   cvLoad: 'cv:load',
   cvSave: 'cv:save',
+  cvLibraryList: 'cv-library:list',
+  cvLibraryRead: 'cv-library:read',
+  cvLibraryAdded: 'cv-library:added', // main → UI event
   personalInfoLoad: 'personal-info:load',
   personalInfoSave: 'personal-info:save',
   dashboardLoad: 'dashboard:load',

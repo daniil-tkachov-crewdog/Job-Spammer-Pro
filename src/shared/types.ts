@@ -85,6 +85,17 @@ export interface PersonalInfo {
   socioEconomicBackground: string
 }
 
+/** A generated CV PDF listed in Account → Storage. */
+export interface CvFile {
+  id: string
+  fileName: string
+  /** Full path of the PDF on disk. */
+  filePath: string
+  /** Job description the CV was customised against. */
+  jobDescription: string
+  createdAt: number
+}
+
 /** Where generated CV PDFs are saved: the app's own folder or a folder the user picked. */
 export type CvStorage = 'app' | 'custom'
 
@@ -165,6 +176,13 @@ export interface Api {
   cv: {
     load(): Promise<CVProfile | null>
     save(profile: CVProfile): Promise<void>
+  }
+  cvLibrary: {
+    list(): Promise<CvFile[]>
+    /** PDF bytes of a saved CV. */
+    read(id: string): Promise<Uint8Array>
+    /** Fires right after each CV is generated. */
+    onAdded(cb: (file: CvFile) => void): () => void
   }
   personalInfo: {
     load(): Promise<Partial<PersonalInfo> | null>

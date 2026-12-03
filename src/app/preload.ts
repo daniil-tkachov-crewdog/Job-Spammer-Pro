@@ -1,7 +1,7 @@
 // Preload bridge: exposes a small, safe `window.api` to the UI. The UI never touches Electron directly.
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiConnectorInfo, Api, LogEntry, WorkflowStatus } from '../shared/types'
+import type { AiConnectorInfo, Api, CvFile, LogEntry, WorkflowStatus } from '../shared/types'
 
 function subscribe<T>(channel: string, cb: (data: T) => void): () => void {
   const listener = (_e: unknown, data: T) => cb(data)
@@ -26,6 +26,11 @@ const api: Api = {
   cv: {
     load: () => ipcRenderer.invoke(IPC.cvLoad),
     save: (profile) => ipcRenderer.invoke(IPC.cvSave, profile)
+  },
+  cvLibrary: {
+    list: () => ipcRenderer.invoke(IPC.cvLibraryList),
+    read: (id) => ipcRenderer.invoke(IPC.cvLibraryRead, id),
+    onAdded: (cb) => subscribe<CvFile>(IPC.cvLibraryAdded, cb)
   },
   personalInfo: {
     load: () => ipcRenderer.invoke(IPC.personalInfoLoad),

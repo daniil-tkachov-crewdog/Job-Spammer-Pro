@@ -1,0 +1,96 @@
+// Account → Storage: list of generated CVs (file name, job description on hover, created date).
+// Updates live as each CV is generated. Clicking a file name opens it in the in-app PDF viewer.
+import { useEffect, useState } from 'react'
+import { ArrowLeft, FileText } from 'lucide-react'
+import Button from '../../components/Button'
+import Modal from '../../components/Modal'
+import PdfViewer from '../../components/PdfViewer'
+import ScreenHeader from '../../components/ScreenHeader'
+import { api } from '../../hooks/useApi'
+import type { CvFile } from '../../../shared/types'
+
+export default function StorageScreen({ onBack }: { onBack: () => void }) {
+  const [files, setFiles] = useState<CvFile[] | null>(null)
+  const [open, setOpen] = useState<{ file: CvFile; data?: Uint8Array; error?: string } | null>(null)
+
+  useEffect(() => {
+    api.cvLibrary.list().then(setFiles)
+    return api.cvLibrary.onAdded((f) => setFiles((list) => [f, ...(list ?? []).filter((x) => x.id !== f.id)]))
+  }, [])
+
+  const view = async (file: CvFile) => {
+    setOpen({ file })
+    try {
+      setOpen({ file, data: await api.cvLibrary.read(file.id) })
+    } catch {
+      setOpen({ file, error: 'Could not open the file. It may have been moved or deleted.' })
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl p-8">
+      <ScreenHeader
+        title="Storage"
+        subtitle="Generated CVs. New ones appear here as soon as they are created."
+        right={
+          <Button variant="secondary" icon={<ArrowLeft size={16} />} onClick={onBack}>
+            Back
+          </Button>
+        }
+      />
+
+      {files === null ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : files.length === 0 ? (
+        <p className="rounded-xl border border-border bg-surface p-6 text-sm text-muted">No CVs generated yet.</p>
+      ) : (
+        <div className="rounded-xl border border-border bg-surface">
+          <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] gap-4 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+            <span>CV file</span>
+            <span>Job description</span>
+            <span>Created</span>
+          </div>
+          <ul>
+            {files.map((f) => (
+              <li
+                key={f.id}
+                className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-border px-4 py-3 text-sm last:border-b-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => view(f)}
+                  className="flex min-w-0 items-center gap-2 text-left text-accent hover:underline"
+                  title={f.filePath}
+                >
+                  <FileText size={16} className="shrink-0" />
+                  <span className="truncate">{f.fileName}</span>
+                </button>
+                <div className="group relative min-w-0">
+                  <p className="truncate text-muted">{f.jobDescription || '—'}</p>
+                  {f.jobDescription && (
+                    <div className="invisible absolute left-0 top-full z-20 mt-1 max-h-80 w-[32rem] max-w-[70vw] overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-surface-2 p-3 text-xs text-text opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100">
+                      {f.jobDescription}
+                    </div>
+                  )}
+                </div>
+                <span className="whitespace-nowrap text-muted">{new Date(f.createdAt).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {open && (
+        <Modal title={open.file.fileName} onClose={() => setOpen(null)} wide>
+          {open.error ? (
+            <p className="text-sm text-danger">{open.error}</p>
+          ) : open.data ? (
+            <PdfViewer data={open.data} />
+          ) : (
+            <p className="text-sm text-muted">Loading…</p>
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}

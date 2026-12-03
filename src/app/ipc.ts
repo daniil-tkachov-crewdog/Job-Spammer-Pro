@@ -6,6 +6,7 @@ import type { CandidateDataSettings, CVProfile, EntryDataSettings, PdfCvSettings
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
+import { cvLibrary } from '../core/cv/cvLibrary'
 import { personalInfoStore } from '../core/account/personalInfoStore'
 import { dashboardStore } from '../core/workflow/dashboardStore'
 import { aiSettings } from '../core/ai/aiSettings'
@@ -20,6 +21,7 @@ export function registerIpc(win: BrowserWindow): void {
   logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, e))
   logStore.onUpdate((e) => !win.isDestroyed() && win.webContents.send(IPC.logsUpdate, e))
   browserController.onActionRequired((m) => !win.isDestroyed() && win.webContents.send(IPC.browserActionRequired, m))
+  cvLibrary.onAdded((f) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryAdded, f))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
 
   if (registered) return
@@ -37,6 +39,8 @@ export function registerIpc(win: BrowserWindow): void {
     await cvStore.save(p)
     logStore.add('data', 'CV profile saved')
   })
+  ipcMain.handle(IPC.cvLibraryList, () => cvLibrary.list())
+  ipcMain.handle(IPC.cvLibraryRead, (_e, id: string) => cvLibrary.read(id))
   ipcMain.handle(IPC.personalInfoLoad, () => personalInfoStore.load())
   ipcMain.handle(IPC.personalInfoSave, async (_e, i: PersonalInfo) => {
     await personalInfoStore.save(i)
