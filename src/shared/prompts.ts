@@ -3,11 +3,24 @@ export const JOB_SOURCES_PROMPT_TEMPLATE = `List {COMPANY_COUNT} real companies 
 Business sector: {SECTOR}.
 Prefer companies that are actively hiring for this role now.
 For each company give its main website domain and the direct URL of its careers/jobs page.
-Return only JSON, no other text:
-[{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]`
+Rules:
+- Only direct employers. No recruitment or staffing agencies, no "Confidential" or unnamed companies.
+- "domain" is the company's own real website domain (plain ASCII, e.g. company.com).
+- "careersUrl" must be on the company's own domain or its own careers site (e.g. careers.company.com, company.workday.com).
+  Never use job boards or aggregators (LinkedIn, Indeed, Glassdoor, Reed, Totaljobs, CV-Library, etc.) or search result URLs.
+  If you cannot find the company's own careers page, use "".
+- No duplicate companies.
+Return only JSON, no other text, no citations:
+{"companies": [{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]}`
 
 /** Earlier default prompts. A saved prompt equal to one of these is upgraded to the current default. */
 export const LEGACY_JOB_SOURCES_PROMPTS = [
+  `List {COMPANY_COUNT} real companies in {LOCATION} that hire "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
+Business sector: {SECTOR}.
+Prefer companies that are actively hiring for this role now.
+For each company give its main website domain and the direct URL of its careers/jobs page.
+Return only JSON, no other text:
+[{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]`,
   `List {COMPANY_COUNT} real companies that hire "{JOB_TITLE}" in {LOCATION}, for {SENIORITY} level, {JOB_TYPE} roles.
 Prefer companies that are actively hiring for this role now.
 Return only JSON, no other text:

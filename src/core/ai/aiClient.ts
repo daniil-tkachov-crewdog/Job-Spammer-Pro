@@ -11,8 +11,14 @@ interface ResponsesBody {
   error?: { message?: string } | null
 }
 
+/** Optional strict JSON schema: the answer is then forced to be JSON matching it (root must be an object). */
+export interface JsonFormat {
+  name: string
+  schema: Record<string, unknown>
+}
+
 export const aiClient = {
-  async ask(prompt: string, signal?: AbortSignal): Promise<{ model: string; output: string; webSearch: boolean }> {
+  async ask(prompt: string, signal?: AbortSignal, format?: JsonFormat): Promise<{ model: string; output: string; webSearch: boolean }> {
     const key = await aiSettings.getApiKey()
     if (!key) throw new Error('No OpenAI API key saved (Settings → AI connectors)')
     const model = await aiSettings.getModel()
@@ -26,7 +32,12 @@ export const aiClient = {
       res = await fetch(URL, {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, input: prompt, ...(webSearch ? { tools: [{ type: 'web_search' }] } : {}) }),
+        body: JSON.stringify({
+          model,
+          input: prompt,
+          ...(webSearch ? { tools: [{ type: 'web_search' }] } : {}),
+          ...(format ? { text: { format: { type: 'json_schema', name: format.name, schema: format.schema, strict: true } } } : {})
+        }),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout
       })
       body = (await res.json().catch(() => null)) as ResponsesBody | null
