@@ -18,10 +18,15 @@ export interface SearchCriteria {
   sector: string
   /** How many companies the AI should find in the "Identify job sources" step. */
   companyCount: number
+  /** Which branch runs the Job Search stage: scripted or AI-based. */
+  searchProcess: SearchProcess
 }
 
+/** Job Search stage branch chosen on the Dashboard. */
+export type SearchProcess = 'scripted' | 'ai'
+
 /** Dashboard fields the user can include in / exclude from the job search. */
-export type EntryField = Exclude<keyof SearchCriteria, 'companyCount'>
+export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess'>
 
 /** Editable text settings of workflow steps. */
 export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'customiseCvPrompt'

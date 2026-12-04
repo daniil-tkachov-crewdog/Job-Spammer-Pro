@@ -1,12 +1,15 @@
 // Start / pause / resume / stop state machine for the job-search workflow, and the step runner.
-// Built steps: 1 "Get the entry data", 2 "Identify job sources", 3 "Run web search query" (careers pages in the Browser tab + AI).
+// Step 1 "Get the entry data", then the Job Search stage branches by the Dashboard "Job Search Process":
+// - AI-based: 2 "Identify job sources", 3 "Run web search query" (careers pages in the Browser tab + AI).
+// - Scripted: steps/scriptedSearch.ts.
 // Every step writes its progress to the logs.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore, type LogTask } from '../logs/logStore'
 import { dashboardStore } from './dashboardStore'
-import { describeValues, getEntryData } from './steps/entryData'
+import { describeValues, getEntryData, type EntryValues } from './steps/entryData'
 import { identifyJobSources } from './steps/jobSources'
+import { runScriptedSearch } from './steps/scriptedSearch'
 import { runWebSearch } from './steps/webSearch'
 
 const list = (items: string[]): string => (items.length ? items.join(', ') : '—')
@@ -20,7 +23,8 @@ function describe(c: SearchCriteria): string {
     `Job type: ${list(c.jobTypes)}`,
     `Seniority: ${list(c.seniority)}`,
     `Business sector: ${c.sector?.trim() || '—'}`,
-    `Companies to find: ${c.companyCount}`
+    `Companies to find: ${c.companyCount}`,
+    `Job Search Process: ${c.searchProcess === 'scripted' ? 'Scripted' : 'AI-based'}`
   ].join('\n')
 }
 
@@ -48,6 +52,36 @@ async function checkpoint(signal: AbortSignal): Promise<boolean> {
   return !signal.aborted
 }
 
+/** Job Search stage, "AI-based" branch: AI picks companies, then their careers pages are read. Returns true on success. */
+async function runAiSearch(values: EntryValues, signal: AbortSignal): Promise<boolean> {
+  if (!(await checkpoint(signal))) return false
+  const step2 = logStore.task('system', 'Step 2: Identify job sources')
+  const companies = await identifyJobSources(values, signal)
+  if (signal.aborted) return false
+  if (!companies) {
+    step2.end('failed')
+    logStore.add('error', 'Workflow ended: Identify job sources failed')
+    return false
+  }
+  step2.end()
+
+  if (!(await checkpoint(signal))) return false
+  const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} careers pages — watch them in the Browser tab`)
+  const results = await runWebSearch(companies, values, signal, () => checkpoint(signal))
+  if (signal.aborted) return false
+  step3.end()
+  const total = results.reduce((n, r) => n + r.links.length, 0)
+  logStore.add(
+    'data',
+    `Web search done: ${total} job adverts from ${results.length}/${companies.length} companies`,
+    results
+      .filter((r) => r.links.length)
+      .map((r) => `${r.company.name} (${r.links.length}):\n${r.links.join('\n')}`)
+      .join('\n\n') || 'No job adverts found'
+  )
+  return true
+}
+
 async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void> {
   let ok = false
   try {
@@ -57,33 +91,10 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     step1.end()
     logStore.add('data', 'Entry data ready', describeValues(values))
 
-    if (!(await checkpoint(signal))) return
-    const step2 = logStore.task('system', 'Step 2: Identify job sources')
-    const companies = await identifyJobSources(values, signal)
-    if (signal.aborted) return
-    if (!companies) {
-      step2.end('failed')
-      logStore.add('error', 'Workflow ended: Identify job sources failed')
-      return
-    }
-    step2.end()
-
-    if (!(await checkpoint(signal))) return
-    const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} careers pages — watch them in the Browser tab`)
-    const results = await runWebSearch(companies, values, signal, () => checkpoint(signal))
-    if (signal.aborted) return
-    step3.end()
-    const total = results.reduce((n, r) => n + r.links.length, 0)
-    logStore.add(
-      'data',
-      `Web search done: ${total} job adverts from ${results.length}/${companies.length} companies`,
-      results
-        .filter((r) => r.links.length)
-        .map((r) => `${r.company.name} (${r.links.length}):\n${r.links.join('\n')}`)
-        .join('\n\n') || 'No job adverts found'
-    )
-
-    ok = true
+    // Job Search stage splits here by the Dashboard "Job Search Process" choice (old saved data = AI-based).
+    const scripted = criteria.searchProcess === 'scripted'
+    logStore.add('system', `Job Search Process: ${scripted ? 'Scripted' : 'AI-based'}`)
+    ok = scripted ? await runScriptedSearch(values, signal) : await runAiSearch(values, signal)
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
   } finally {

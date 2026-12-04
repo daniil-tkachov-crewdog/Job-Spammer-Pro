@@ -1,5 +1,10 @@
 // Fixed option lists shown in dropdowns and settings (job type, seniority, job sources, entry fields, CV retention).
-import type { CandidateField, CvRetention, EntryField, FormField, JobSource, JobType, Seniority } from './types'
+import type { CandidateField, CvRetention, EntryField, FormField, JobSource, JobType, SearchProcess, Seniority } from './types'
+
+export const SEARCH_PROCESS_OPTIONS: { value: SearchProcess; label: string }[] = [
+  { value: 'scripted', label: 'Scripted' },
+  { value: 'ai', label: 'AI-based' }
+]
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
   { value: 'full-time', label: 'Full-time' },
