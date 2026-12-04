@@ -1,6 +1,6 @@
 // Workflow settings screen: shows the 3 workflow phases (Job Search, CV Generation, Application)
 // with their settings and step-by-step flow. Each step has a settings icon that opens its settings pop-up.
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Settings } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import MultiSelect from '../../components/MultiSelect'
@@ -11,8 +11,9 @@ import PdfCvSettings from './PdfCvSettings'
 import CandidateDataSettings from './CandidateDataSettings'
 import FormFieldsSettings from './FormFieldsSettings'
 import TextSettingEditor from './TextSettingEditor'
-import { JOB_SOURCE_OPTIONS } from '../../../shared/options'
-import type { JobSource } from '../../../shared/types'
+import { api } from '../../hooks/useApi'
+import { JOB_SOURCE_OPTIONS, SEARCH_PROCESS_OPTIONS } from '../../../shared/options'
+import type { JobSource, SearchProcess } from '../../../shared/types'
 
 const ENTRY_DATA_STEP = 'Get the entry data'
 const JOB_SOURCES_STEP = 'Identify job sources'
@@ -28,6 +29,17 @@ const SEARCH_STEPS = [
   WEB_SEARCH_STEP,
   'Analyse the search results and identify advertised job adverts',
   'Save the job advert pages found and proved relevant'
+]
+
+/** Steps of the "Scripted" Job Search Process (Dashboard choice). */
+const SCRIPTED_ENTRY_DATA_STEP = 'Get Entry Data'
+const SCRIPTED_JOB_SOURCES_STEP = 'Identify job sources (AI)'
+const SCRIPTED_SEARCH_STEPS = [
+  SCRIPTED_ENTRY_DATA_STEP,
+  SCRIPTED_JOB_SOURCES_STEP,
+  'Filter out potential job adverts',
+  'Verify them (AI)',
+  'Save the job advert pages'
 ]
 
 const CV_STEPS = [
@@ -93,7 +105,7 @@ function StepList({ steps, onOpenSettings }: { steps: string[]; onOpenSettings: 
 function StepSettingsModal({ step, onClose }: { step: string; onClose: () => void }) {
   return (
     <Modal title={step} onClose={onClose}>
-      {step === ENTRY_DATA_STEP ? (
+      {step === ENTRY_DATA_STEP || step === SCRIPTED_ENTRY_DATA_STEP ? (
         <EntryDataSettings onSaved={onClose} />
       ) : step === CANDIDATE_DATA_STEP ? (
         <CandidateDataSettings onSaved={onClose} />
@@ -117,7 +129,7 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
           rows={10}
           onSaved={onClose}
         />
-      ) : step === JOB_SOURCES_STEP ? (
+      ) : step === JOB_SOURCES_STEP || step === SCRIPTED_JOB_SOURCES_STEP ? (
         <TextSettingEditor
           setting="jobSourcesPrompt"
           label="AI prompt"
@@ -136,6 +148,11 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
   const [sources, setSources] = useState<JobSource[]>(['companies'])
   const [cvEnabled, setCvEnabled] = useState(true)
   const [openStep, setOpenStep] = useState<string | null>(null)
+  // Job Search Process is chosen on the Dashboard; shown here read-only (old saved data = AI-based).
+  const [searchProcess, setSearchProcess] = useState<SearchProcess>('ai')
+  useEffect(() => {
+    api.dashboard.load().then((saved) => setSearchProcess(saved?.searchProcess ?? 'ai'))
+  }, [])
 
   return (
     <div className="mx-auto max-w-3xl p-8">
@@ -162,10 +179,17 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
                 placeholder="Select sources"
               />
               <TextSettingEditor setting="searchQuery" label="Google search query" rows={4} code />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm text-muted">Job Search Process</span>
+                <div className="flex h-10 items-center rounded-lg border border-border bg-surface-2 px-3 text-sm">
+                  {SEARCH_PROCESS_OPTIONS.find((o) => o.value === searchProcess)?.label}
+                </div>
+                <span className="text-xs text-muted">Change it on the Dashboard.</span>
+              </div>
             </div>
           </SubBlock>
           <SubBlock title="Search Flow">
-            <StepList steps={SEARCH_STEPS} onOpenSettings={setOpenStep} />
+            <StepList steps={searchProcess === 'scripted' ? SCRIPTED_SEARCH_STEPS : SEARCH_STEPS} onOpenSettings={setOpenStep} />
           </SubBlock>
         </Block>
 
