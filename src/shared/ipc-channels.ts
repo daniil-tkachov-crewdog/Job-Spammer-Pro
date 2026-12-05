@@ -30,6 +30,8 @@ export const IPC = {
   textSettingSave: 'workflow-settings:text:save',
   pdfCvLoad: 'workflow-settings:pdf-cv:load',
   pdfCvSave: 'workflow-settings:pdf-cv:save',
+  filterLoad: 'workflow-settings:filter:load',
+  filterSave: 'workflow-settings:filter:save',
   pickFolder: 'dialog:pick-folder',
   browserActionRequired: 'browser:action-required', // main → UI event
   browserActionDone: 'browser:action-done',

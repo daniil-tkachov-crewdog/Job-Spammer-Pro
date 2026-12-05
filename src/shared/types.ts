@@ -123,6 +123,27 @@ export interface PdfCvSettings {
   retention: CvRetention
 }
 
+/** One AI call of a workflow step: editable prompt, model ('' = the model saved in AI connectors), web search on/off. */
+export interface AiCallSettings {
+  prompt: string
+  model: string
+  webSearch: boolean
+}
+
+/** Settings of the Scripted search step "Filter out potential job adverts" (one block per inner step). */
+export interface FilterStepSettings {
+  /** 1. Collect URLs: max URLs collected per company. */
+  maxUrls: number
+  /** 2. AI check: keeps only URLs that lead to career pages. */
+  aiCheck: AiCallSettings
+  /** 3. Read each page: seconds to wait for each page. */
+  timeoutSec: number
+  /** 3. Read each page: pages read at the same time. */
+  concurrency: number
+  /** 4. Decide whether to keep each page (AI). */
+  aiKeep: AiCallSettings
+}
+
 /** User profile used to generate CVs (CV screen). */
 export interface CVProfile {
   name: string
@@ -214,6 +235,8 @@ export interface Api {
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
     loadPdfCv(): Promise<PdfCvSettings>
     savePdfCv(settings: PdfCvSettings): Promise<void>
+    loadFilter(): Promise<FilterStepSettings>
+    saveFilter(settings: FilterStepSettings): Promise<void>
     /** Opens the OS folder picker; resolves to the chosen path or null if cancelled. */
     pickFolder(): Promise<string | null>
   }

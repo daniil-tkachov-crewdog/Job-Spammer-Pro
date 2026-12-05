@@ -1,5 +1,5 @@
 // Job Search stage, "Scripted" branch (Dashboard → Job Search Process = Scripted). Runs after step 1 "Get Entry Data":
-// 2 "Identify job sources (AI)", 3 "Filter out potential job adverts" (plain code), 4 "Verify them (AI)",
+// 2 "Identify job sources (AI)", 3 "Filter out potential job adverts" (code + AI check + AI keep decision), 4 "Verify them (AI)",
 // 5 "Save the job advert pages" (logged; storage not built yet). Every step is logged.
 import { logStore } from '../../logs/logStore'
 import type { EntryValues } from './entryData'

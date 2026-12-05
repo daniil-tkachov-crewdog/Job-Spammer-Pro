@@ -1,5 +1,6 @@
 // Sends prompts to OpenAI (Responses API) with the key + model saved in Settings → AI connectors.
-// If "Enable Web Search" is on, the model gets OpenAI's web search tool so it can look things up online itself.
+// If web search is on, the model gets OpenAI's web search tool so it can look things up online itself.
+// A workflow step can pass its own model / web search choice (AskOptions).
 // Throws an Error with a readable message on any failure (no key, no model, HTTP error, empty answer).
 import { aiSettings } from './aiSettings'
 
@@ -17,13 +18,24 @@ export interface JsonFormat {
   schema: Record<string, unknown>
 }
 
+/** Per-call overrides set in a workflow step's settings. Empty model / missing value = the saved AI connector value. */
+export interface AskOptions {
+  model?: string
+  webSearch?: boolean
+}
+
 export const aiClient = {
-  async ask(prompt: string, signal?: AbortSignal, format?: JsonFormat): Promise<{ model: string; output: string; webSearch: boolean }> {
+  async ask(
+    prompt: string,
+    signal?: AbortSignal,
+    format?: JsonFormat,
+    opts: AskOptions = {}
+  ): Promise<{ model: string; output: string; webSearch: boolean }> {
     const key = await aiSettings.getApiKey()
     if (!key) throw new Error('No OpenAI API key saved (Settings → AI connectors)')
-    const model = await aiSettings.getModel()
-    if (!model) throw new Error('No AI model chosen (Settings → AI connectors)')
-    const webSearch = await aiSettings.getWebSearch()
+    const model = opts.model || (await aiSettings.getModel())
+    if (!model) throw new Error('No AI model chosen')
+    const webSearch = opts.webSearch ?? (await aiSettings.getWebSearch())
 
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
     let res: Response

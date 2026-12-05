@@ -49,6 +49,38 @@ Links:
 {LINKS}`
 
 /**
+ * Scripted search, "Filter out potential job adverts" → "AI check". Sent once per company with the collected URLs.
+ * {URLS} — one URL per line
+ */
+export const CAREER_LINKS_PROMPT_TEMPLATE = `Below are URLs collected from the website of {COMPANY_NAME} ({COMPANY_DOMAIN}), one per line.
+Keep only the URLs that certainly or most likely lead to career pages: single job adverts, job lists / vacancy pages,
+or careers pages where jobs are listed.
+Drop everything else (products, services, news, blog, team, events, contact, legal pages, etc.).
+We are looking for "{JOB_TITLE}" jobs in {LOCATION}, but do not drop a careers URL only because it does not name this job.
+Use the exact URLs given. Return {"urls": []} if none are career pages.
+Return only JSON, no other text:
+{"urls": ["https://..."]}
+
+URLs:
+{URLS}`
+
+/**
+ * Scripted search, "Filter out potential job adverts" → "Decide whether to keep each page". Sent per company,
+ * up to 20 pages per call.
+ * {PAGES} — one block per page read: URL, page title, Google job data (if any) and the page text
+ */
+export const KEEP_PAGES_PROMPT_TEMPLATE = `Below are pages read from the website of {COMPANY_NAME}.
+Keep only the pages that are, or most likely are, a job advert matching:
+"{JOB_TITLE}" in {LOCATION}, {SENIORITY} level, {JOB_TYPE} roles, sector {SECTOR}.
+Drop pages that are not a job advert or that advertise a different job or location.
+Use the exact URLs given. Return {"urls": []} if none match.
+Return only JSON, no other text:
+{"urls": ["https://..."]}
+
+Pages:
+{PAGES}`
+
+/**
  * Scripted search, "Verify them (AI)" step. Sent once per company with the pages the filter kept.
  * {PAGES} — one block per page: URL, page title and a short text snippet
  */

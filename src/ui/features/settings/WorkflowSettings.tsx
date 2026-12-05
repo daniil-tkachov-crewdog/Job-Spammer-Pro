@@ -10,6 +10,7 @@ import EntryDataSettings from './EntryDataSettings'
 import PdfCvSettings from './PdfCvSettings'
 import CandidateDataSettings from './CandidateDataSettings'
 import FormFieldsSettings from './FormFieldsSettings'
+import FilterSettings from './FilterSettings'
 import TextSettingEditor from './TextSettingEditor'
 import { api } from '../../hooks/useApi'
 import { JOB_SOURCE_OPTIONS, SEARCH_PROCESS_OPTIONS } from '../../../shared/options'
@@ -34,11 +35,12 @@ const SEARCH_STEPS = [
 /** Steps of the "Scripted" Job Search Process (Dashboard choice). */
 const SCRIPTED_ENTRY_DATA_STEP = 'Get Entry Data'
 const SCRIPTED_JOB_SOURCES_STEP = 'Identify job sources (AI)'
+const SCRIPTED_FILTER_STEP = 'Filter out potential job adverts'
 const SCRIPTED_VERIFY_STEP = 'Verify them (AI)'
 const SCRIPTED_SEARCH_STEPS = [
   SCRIPTED_ENTRY_DATA_STEP,
   SCRIPTED_JOB_SOURCES_STEP,
-  'Filter out potential job adverts',
+  SCRIPTED_FILTER_STEP,
   SCRIPTED_VERIFY_STEP,
   'Save the job advert pages'
 ]
@@ -130,6 +132,8 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
           rows={10}
           onSaved={onClose}
         />
+      ) : step === SCRIPTED_FILTER_STEP ? (
+        <FilterSettings onSaved={onClose} />
       ) : step === SCRIPTED_VERIFY_STEP ? (
         <TextSettingEditor
           setting="verifyJobsPrompt"

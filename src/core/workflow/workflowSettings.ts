@@ -4,9 +4,18 @@
 // "Fill up the forms": which Personal Information fields are used to fill application forms.
 // "Generate PDF customised CV": CV storage folder, ID in file name, how long CVs are kept.
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
-import type { CandidateDataSettings, EntryDataSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
+// "Filter out potential job adverts" (Scripted search): URL limit, AI check, page reading, AI keep decision.
+import type { CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
-import { CUSTOMISE_CV_PROMPT_TEMPLATE, JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS, VERIFY_JOBS_PROMPT_TEMPLATE } from '../../shared/prompts'
+import {
+  CAREER_LINKS_PROMPT_TEMPLATE,
+  CUSTOMISE_CV_PROMPT_TEMPLATE,
+  JOB_LINKS_PROMPT_TEMPLATE,
+  JOB_SOURCES_PROMPT_TEMPLATE,
+  KEEP_PAGES_PROMPT_TEMPLATE,
+  LEGACY_JOB_SOURCES_PROMPTS,
+  VERIFY_JOBS_PROMPT_TEMPLATE
+} from '../../shared/prompts'
 import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS, FORM_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -15,6 +24,15 @@ const ENTRY_DATA_KEY = 'workflow-entry-data'
 const PDF_CV_KEY = 'workflow-pdf-cv'
 const CANDIDATE_DATA_KEY = 'workflow-candidate-data'
 const FORM_FIELDS_KEY = 'workflow-form-fields'
+const FILTER_KEY = 'workflow-filter'
+
+const DEFAULT_FILTER: FilterStepSettings = {
+  maxUrls: 300,
+  aiCheck: { prompt: CAREER_LINKS_PROMPT_TEMPLATE, model: '', webSearch: false },
+  timeoutSec: 15,
+  concurrency: 6,
+  aiKeep: { prompt: KEEP_PAGES_PROMPT_TEMPLATE, model: '', webSearch: false }
+}
 
 /** Default: every CV field is used. */
 const DEFAULT_CANDIDATE_DATA = Object.fromEntries(CANDIDATE_FIELD_OPTIONS.map((o) => [o.value, true])) as CandidateDataSettings
@@ -91,6 +109,37 @@ export const workflowSettings = {
       'system',
       'Workflow settings saved: Generate PDF CV',
       `Storage: ${where}; ID generation: ${settings.idGeneration ? 'on' : 'off'}; Keep CVs: ${keep}`
+    )
+  },
+
+  async loadFilter(): Promise<FilterStepSettings> {
+    const saved = await localStore.read<Partial<FilterStepSettings>>(FILTER_KEY)
+    return {
+      ...DEFAULT_FILTER,
+      ...saved,
+      aiCheck: { ...DEFAULT_FILTER.aiCheck, ...saved?.aiCheck },
+      aiKeep: { ...DEFAULT_FILTER.aiKeep, ...saved?.aiKeep }
+    }
+  },
+
+  async saveFilter(settings: FilterStepSettings): Promise<void> {
+    await localStore.write(FILTER_KEY, settings)
+    const ai = (s: FilterStepSettings['aiCheck']) => `model ${s.model || 'AI connectors default'}, web search ${s.webSearch ? 'on' : 'off'}`
+    logStore.add(
+      'system',
+      'Workflow settings saved: Filter out potential job adverts',
+      [
+        `Collect URLs per company: ${settings.maxUrls}`,
+        `AI check: ${ai(settings.aiCheck)}`,
+        `Read each page: ${settings.concurrency} at a time, wait ${settings.timeoutSec}s`,
+        `Decide whether to keep each page: ${ai(settings.aiKeep)}`,
+        '',
+        'AI check prompt:',
+        settings.aiCheck.prompt,
+        '',
+        'Decide prompt:',
+        settings.aiKeep.prompt
+      ].join('\n')
     )
   }
 }

@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CandidateDataSettings, CVProfile, EntryDataSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CandidateDataSettings, CVProfile, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -58,6 +58,8 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.textSettingSave, (_e, k: WorkflowTextSetting, v: string) => workflowSettings.saveText(k, v))
   ipcMain.handle(IPC.pdfCvLoad, () => workflowSettings.loadPdfCv())
   ipcMain.handle(IPC.pdfCvSave, (_e, s: PdfCvSettings) => workflowSettings.savePdfCv(s))
+  ipcMain.handle(IPC.filterLoad, () => workflowSettings.loadFilter())
+  ipcMain.handle(IPC.filterSave, (_e, s: FilterStepSettings) => workflowSettings.saveFilter(s))
   ipcMain.handle(IPC.pickFolder, async (e) => {
     const parent = BrowserWindow.fromWebContents(e.sender)
     const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
