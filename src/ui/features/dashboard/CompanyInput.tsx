@@ -1,4 +1,4 @@
-// Company name input: type a name, click "Add" (or press Enter) to add it as a removable chip.
+// Company name input: type a name, click "Add" (or press Enter, or leave the field) to add it as a removable chip.
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import Button from '../../components/Button'
@@ -28,6 +28,7 @@ export default function CompanyInput({ companies, onChange }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && add()}
+          onBlur={add}
           placeholder="e.g. Google"
           className="h-10 flex-1 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
         />
