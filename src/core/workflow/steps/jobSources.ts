@@ -1,7 +1,9 @@
 // Step 2 "Identify job sources": fills the AI prompt from the entry data, asks the AI for companies,
-// and parses the JSON answer into a list of { name, domain }.
+// and parses the JSON answer into a list of { name, domain }. If the Dashboard "Company name" field has
+// companies, the AI finds the websites of those companies instead of picking companies itself.
 import { aiClient, type JsonFormat } from '../../ai/aiClient'
 import { logStore } from '../../logs/logStore'
+import { GIVEN_COMPANIES_PROMPT_TEMPLATE } from '../../../shared/prompts'
 import { workflowSettings } from '../workflowSettings'
 import { fillTemplate, type EntryValues } from './entryData'
 
@@ -115,11 +117,20 @@ function parseCompanies(output: string): Company[] {
   return [...byDomain.values()]
 }
 
-/** Returns the companies, or null if the step failed (the error is already logged). */
-export async function identifyJobSources(values: EntryValues, signal: AbortSignal): Promise<Company[] | null> {
-  const prompt = fillTemplate(await workflowSettings.loadText('jobSourcesPrompt'), values)
+/** True when the Dashboard "Company name" field has companies (and the field is used in the entry data). */
+export const hasGivenCompanies = (values: EntryValues): boolean => !!values.COMPANIES && values.COMPANIES !== 'any'
 
-  const task = logStore.task('ai', 'AI task: Identify job sources', prompt)
+/**
+ * Returns the companies, or null if the step failed (the error is already logged).
+ * With companies in the Dashboard "Company name" field, the AI finds those companies' websites;
+ * otherwise it picks {COMPANY_COUNT} companies from the "Identify job sources" prompt.
+ */
+export async function identifyJobSources(values: EntryValues, signal: AbortSignal): Promise<Company[] | null> {
+  const given = hasGivenCompanies(values)
+  const template = given ? GIVEN_COMPANIES_PROMPT_TEMPLATE : await workflowSettings.loadText('jobSourcesPrompt')
+  const prompt = fillTemplate(template, values)
+
+  const task = logStore.task('ai', given ? `AI task: Find the websites of ${values.COMPANIES}` : 'AI task: Identify job sources', prompt)
   let output: string
   try {
     const res = await aiClient.ask(prompt, signal, COMPANIES_FORMAT)

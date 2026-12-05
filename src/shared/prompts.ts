@@ -13,6 +13,22 @@ Rules:
 Return only JSON, no other text, no citations:
 {"companies": [{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]}`
 
+/**
+ * "Identify job sources" when the Dashboard "Company name" field has companies: find those companies' own websites
+ * instead of picking random companies. {COMPANIES} — the names, comma-separated.
+ */
+export const GIVEN_COMPANIES_PROMPT_TEMPLATE = `Find the official websites of these companies: {COMPANIES}.
+Location (to tell apart companies with the same name): {LOCATION}. Business sector: {SECTOR}.
+For each company give its main website domain and the direct URL of its careers/jobs page.
+Rules:
+- Only these companies, one entry each, using the name as given. Skip a company only if you cannot find its website.
+- "domain" is the company's own real website domain (plain ASCII, e.g. company.com).
+- "careersUrl" must be on the company's own domain only (e.g. company.com/careers or careers.company.com).
+  Never use any other website or search result URLs.
+  If you cannot find the company's own careers page, use "".
+Return only JSON, no other text, no citations:
+{"companies": [{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]}`
+
 /** Earlier default prompts. A saved prompt equal to one of these is upgraded to the current default. */
 export const LEGACY_JOB_SOURCES_PROMPTS = [
   `List {COMPANY_COUNT} real companies in {LOCATION} that hire "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
