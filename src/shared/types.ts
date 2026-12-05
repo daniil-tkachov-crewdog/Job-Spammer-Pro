@@ -29,7 +29,7 @@ export type SearchProcess = 'scripted' | 'ai'
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess'>
 
 /** Editable text settings of workflow steps. */
-export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'customiseCvPrompt'
+export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt'
 
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>

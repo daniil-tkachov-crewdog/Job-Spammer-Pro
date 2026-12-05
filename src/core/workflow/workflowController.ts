@@ -94,7 +94,7 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     // Job Search stage splits here by the Dashboard "Job Search Process" choice (old saved data = AI-based).
     const scripted = criteria.searchProcess === 'scripted'
     logStore.add('system', `Job Search Process: ${scripted ? 'Scripted' : 'AI-based'}`)
-    ok = scripted ? await runScriptedSearch(values, signal) : await runAiSearch(values, signal)
+    ok = scripted ? await runScriptedSearch(values, signal, () => checkpoint(signal)) : await runAiSearch(values, signal)
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
   } finally {

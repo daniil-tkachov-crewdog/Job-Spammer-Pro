@@ -34,11 +34,12 @@ const SEARCH_STEPS = [
 /** Steps of the "Scripted" Job Search Process (Dashboard choice). */
 const SCRIPTED_ENTRY_DATA_STEP = 'Get Entry Data'
 const SCRIPTED_JOB_SOURCES_STEP = 'Identify job sources (AI)'
+const SCRIPTED_VERIFY_STEP = 'Verify them (AI)'
 const SCRIPTED_SEARCH_STEPS = [
   SCRIPTED_ENTRY_DATA_STEP,
   SCRIPTED_JOB_SOURCES_STEP,
   'Filter out potential job adverts',
-  'Verify them (AI)',
+  SCRIPTED_VERIFY_STEP,
   'Save the job advert pages'
 ]
 
@@ -127,6 +128,14 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
           label="AI prompt: pick job adverts"
           hint="The app opens each company's careers pages (up to 25), keeps only the links and sends them here as {LINKS}. {COMPANY_NAME} and the Dashboard {X} values are filled in too."
           rows={10}
+          onSaved={onClose}
+        />
+      ) : step === SCRIPTED_VERIFY_STEP ? (
+        <TextSettingEditor
+          setting="verifyJobsPrompt"
+          label="AI prompt: verify job adverts"
+          hint="Sent once per company with only the pages the filter kept, as {PAGES} (URL, page title, short text). {COMPANY_NAME} and the Dashboard {X} values are filled in too."
+          rows={12}
           onSaved={onClose}
         />
       ) : step === JOB_SOURCES_STEP || step === SCRIPTED_JOB_SOURCES_STEP ? (

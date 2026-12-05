@@ -6,8 +6,8 @@ For each company give its main website domain and the direct URL of its careers/
 Rules:
 - Only direct employers. No recruitment or staffing agencies, no "Confidential" or unnamed companies.
 - "domain" is the company's own real website domain (plain ASCII, e.g. company.com).
-- "careersUrl" must be on the company's own domain or its own careers site (e.g. careers.company.com, company.workday.com).
-  Never use job boards or aggregators (LinkedIn, Indeed, Glassdoor, Reed, Totaljobs, CV-Library, etc.) or search result URLs.
+- "careersUrl" must be on the company's own domain only (e.g. company.com/careers or careers.company.com).
+  Never use any other website or search result URLs.
   If you cannot find the company's own careers page, use "".
 - No duplicate companies.
 Return only JSON, no other text, no citations:
@@ -15,6 +15,19 @@ Return only JSON, no other text, no citations:
 
 /** Earlier default prompts. A saved prompt equal to one of these is upgraded to the current default. */
 export const LEGACY_JOB_SOURCES_PROMPTS = [
+  `List {COMPANY_COUNT} real companies in {LOCATION} that hire "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
+Business sector: {SECTOR}.
+Prefer companies that are actively hiring for this role now.
+For each company give its main website domain and the direct URL of its careers/jobs page.
+Rules:
+- Only direct employers. No recruitment or staffing agencies, no "Confidential" or unnamed companies.
+- "domain" is the company's own real website domain (plain ASCII, e.g. company.com).
+- "careersUrl" must be on the company's own domain or its own careers site (e.g. careers.company.com, company.workday.com).
+  Never use job boards or aggregators (LinkedIn, Indeed, Glassdoor, Reed, Totaljobs, CV-Library, etc.) or search result URLs.
+  If you cannot find the company's own careers page, use "".
+- No duplicate companies.
+Return only JSON, no other text, no citations:
+{"companies": [{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]}`,
   `List {COMPANY_COUNT} real companies in {LOCATION} that hire "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
 Business sector: {SECTOR}.
 Prefer companies that are actively hiring for this role now.
@@ -34,6 +47,20 @@ Return only JSON, no other text: ["https://...", "https://..."]. Return [] if no
 
 Links:
 {LINKS}`
+
+/**
+ * Scripted search, "Verify them (AI)" step. Sent once per company with the pages the filter kept.
+ * {PAGES} — one block per page: URL, page title and a short text snippet
+ */
+export const VERIFY_JOBS_PROMPT_TEMPLATE = `Below are pages from the website of {COMPANY_NAME} that mention "{JOB_TITLE}" and {LOCATION}.
+Keep only pages that are ONE job advert (not a job list, not a news or team page) matching:
+"{JOB_TITLE}" in {LOCATION}, {SENIORITY} level, {JOB_TYPE} roles, sector {SECTOR}.
+Use the exact URLs given. Return {"jobs": []} if none match.
+Return only JSON, no other text:
+{"jobs": [{"url": "https://...", "title": "job title from the page", "location": "location from the page"}]}
+
+Pages:
+{PAGES}`
 
 /**
  * "Customise the CV" step. Filled from other steps:

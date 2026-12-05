@@ -33,13 +33,6 @@ const COMPANIES_FORMAT: JsonFormat = {
   }
 }
 
-/** Career sites hosted by applicant-tracking systems: allowed even though they are not on the company's domain. */
-const ATS_HOSTS = [
-  'workday.com', 'myworkdayjobs.com', 'greenhouse.io', 'lever.co', 'ashbyhq.com', 'smartrecruiters.com', 'workable.com',
-  'teamtailor.com', 'bamboohr.com', 'recruitee.com', 'personio.de', 'personio.com', 'jobvite.com', 'icims.com',
-  'successfactors.com', 'successfactors.eu', 'taleo.net', 'applytojob.com', 'pinpointhq.com', 'eightfold.ai', 'oraclecloud.com'
-]
-
 /** Finds the JSON in the answer: whole text, a ```json block, or the first balanced {...} / [...] block. */
 function extractJson(output: string): unknown {
   const tries: string[] = [output.trim()]
@@ -87,7 +80,7 @@ function cleanDomain(raw: string): string {
     .replace(/^www\./, '')
 }
 
-/** Keeps careersUrl only if it is on the company's own domain or a known ATS host; otherwise ''. */
+/** Keeps careersUrl only if it is on the company's own domain (or a subdomain of it); otherwise ''. */
 function cleanCareersUrl(raw: string, domain: string): string {
   const url = raw.trim()
   if (!url) return ''
@@ -97,8 +90,7 @@ function cleanCareersUrl(raw: string, domain: string): string {
   } catch {
     return ''
   }
-  const onHost = (h: string) => host === h || host.endsWith(`.${h}`)
-  return onHost(domain) || ATS_HOSTS.some(onHost) ? url : ''
+  return host === domain || host.endsWith(`.${domain}`) ? url : ''
 }
 
 function parseCompanies(output: string): Company[] {

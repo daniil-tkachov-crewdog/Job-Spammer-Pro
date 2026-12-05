@@ -69,7 +69,7 @@ const CLICK_NEXT_JS = `(() => {
 })()`
 
 /** Waits until the page has loaded and its link count stopped changing. Survives in-page navigations. */
-async function settle(signal: AbortSignal): Promise<void> {
+export async function settle(signal: AbortSignal): Promise<void> {
   const end = Date.now() + SETTLE_MAX_MS
   let last = ''
   let stable = 0
@@ -86,7 +86,7 @@ async function settle(signal: AbortSignal): Promise<void> {
 }
 
 /** Opens the careers page and collects links from up to MAX_PAGES pages. */
-async function collectLinks(startUrl: string, signal: AbortSignal): Promise<{ links: PageLink[]; pages: number }> {
+export async function collectLinks(startUrl: string, signal: AbortSignal): Promise<{ links: PageLink[]; pages: number }> {
   const all = new Map<string, string>()
   const addAll = (links: PageLink[]): number => {
     let added = 0

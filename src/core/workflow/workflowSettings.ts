@@ -6,7 +6,7 @@
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
 import type { CandidateDataSettings, EntryDataSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
-import { CUSTOMISE_CV_PROMPT_TEMPLATE, JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS } from '../../shared/prompts'
+import { CUSTOMISE_CV_PROMPT_TEMPLATE, JOB_LINKS_PROMPT_TEMPLATE, JOB_SOURCES_PROMPT_TEMPLATE, LEGACY_JOB_SOURCES_PROMPTS, VERIFY_JOBS_PROMPT_TEMPLATE } from '../../shared/prompts'
 import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS, FORM_FIELD_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -31,6 +31,7 @@ const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: s
   searchQuery: { key: 'workflow-search-query', label: 'Google search query', default: SEARCH_QUERY_TEMPLATE },
   jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE },
   jobLinksPrompt: { key: 'workflow-job-links-prompt', label: 'Run web search: pick job adverts prompt', default: JOB_LINKS_PROMPT_TEMPLATE },
+  verifyJobsPrompt: { key: 'workflow-verify-jobs-prompt', label: 'Scripted search: verify job adverts prompt', default: VERIFY_JOBS_PROMPT_TEMPLATE },
   customiseCvPrompt: { key: 'workflow-customise-cv-prompt', label: 'Customise the CV prompt', default: CUSTOMISE_CV_PROMPT_TEMPLATE }
 }
 
