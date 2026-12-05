@@ -2,10 +2,16 @@
 // Step 1 "Get the entry data", then the Job Search stage branches by the Dashboard "Job Search Process":
 // - AI-based: 2 "Identify job sources", 3 "Run web search query" (careers pages in the Browser tab + AI).
 // - Scripted: steps/scriptedSearch.ts.
+// The job adverts found are saved, then for each one: CV Generation stage (steps/cvGeneration.ts) and
+// Application stage (steps/apply.ts) with that CV.
 // Every step writes its progress to the logs.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore, type LogTask } from '../logs/logStore'
+import { cvLibrary } from '../cv/cvLibrary'
+import { jobStore, type JobAdvert } from '../jobs/jobStore'
+import { applyToJob, type ApplyResult } from './steps/apply'
+import { generateCv } from './steps/cvGeneration'
 import { dashboardStore } from './dashboardStore'
 import { describeValues, getEntryData, type EntryValues } from './steps/entryData'
 import { identifyJobSources } from './steps/jobSources'
@@ -52,23 +58,23 @@ async function checkpoint(signal: AbortSignal): Promise<boolean> {
   return !signal.aborted
 }
 
-/** Job Search stage, "AI-based" branch: AI picks companies, then their careers pages are read. Returns true on success. */
-async function runAiSearch(values: EntryValues, signal: AbortSignal): Promise<boolean> {
-  if (!(await checkpoint(signal))) return false
+/** Job Search stage, "AI-based" branch: AI picks companies, then their careers pages are read. Returns the job adverts, or null. */
+async function runAiSearch(values: EntryValues, signal: AbortSignal): Promise<JobAdvert[] | null> {
+  if (!(await checkpoint(signal))) return null
   const step2 = logStore.task('system', 'Step 2: Identify job sources')
   const companies = await identifyJobSources(values, signal)
-  if (signal.aborted) return false
+  if (signal.aborted) return null
   if (!companies) {
     step2.end('failed')
     logStore.add('error', 'Workflow ended: Identify job sources failed')
-    return false
+    return null
   }
   step2.end()
 
-  if (!(await checkpoint(signal))) return false
+  if (!(await checkpoint(signal))) return null
   const step3 = logStore.task('system', 'Step 3: Run web search query', `${companies.length} careers pages — watch them in the Browser tab`)
   const results = await runWebSearch(companies, values, signal, () => checkpoint(signal))
-  if (signal.aborted) return false
+  if (signal.aborted) return null
   step3.end()
   const total = results.reduce((n, r) => n + r.links.length, 0)
   logStore.add(
@@ -79,11 +85,48 @@ async function runAiSearch(values: EntryValues, signal: AbortSignal): Promise<bo
       .map((r) => `${r.company.name} (${r.links.length}):\n${r.links.join('\n')}`)
       .join('\n\n') || 'No job adverts found'
   )
-  return true
+
+  if (!(await checkpoint(signal))) return null
+  const step5 = logStore.task('system', 'Step 5: Save the job advert pages')
+  const seen = new Set<string>()
+  const jobs: JobAdvert[] = results.flatMap((r) =>
+    r.links.filter((url) => !seen.has(url) && seen.add(url)).map((url) => ({ url, company: r.company.name, title: '', location: '' }))
+  )
+  const added = await jobStore.save(jobs)
+  step5.end('done', { details: `${jobs.length} saved (${added} new)` })
+  return jobs
+}
+
+/** CV Generation + Application stages, one job advert at a time. Returns a summary, or null if stopped. */
+async function runApplications(jobs: JobAdvert[], signal: AbortSignal): Promise<string | null> {
+  await cvLibrary.purgeExpired().catch(() => undefined)
+  const counts: Partial<Record<ApplyResult | 'no CV', number>> = {}
+  for (const [i, job] of jobs.entries()) {
+    if (!(await checkpoint(signal))) return null
+    logStore.add('system', `Job ${i + 1}/${jobs.length}: ${job.company}${job.title ? ` — ${job.title}` : ''}`, job.url)
+    const cvPath = await generateCv(job, signal, () => checkpoint(signal))
+    if (signal.aborted) return null
+    if (!cvPath) {
+      counts['no CV'] = (counts['no CV'] ?? 0) + 1
+      logStore.add('error', `Application skipped: no CV — ${job.company}`, job.url)
+      continue
+    }
+    const result = await applyToJob({ url: job.url, label: job.company, cvPath }, signal, () => checkpoint(signal))
+    if (result === 'stopped' || signal.aborted) return null
+    counts[result] = (counts[result] ?? 0) + 1
+    if (result === 'submitted') await cvLibrary.removeAfterApplication(cvPath).catch(() => undefined)
+  }
+  return (
+    `${jobs.length} job adverts: ` +
+    Object.entries(counts)
+      .map(([k, n]) => `${n} ${k}`)
+      .join(', ')
+  )
 }
 
 async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void> {
   let ok = false
+  let summary: string | null = null
   try {
     if (!(await checkpoint(signal))) return
     const step1 = logStore.task('system', 'Step 1: Get the entry data')
@@ -94,14 +137,17 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     // Job Search stage splits here by the Dashboard "Job Search Process" choice (old saved data = AI-based).
     const scripted = criteria.searchProcess === 'scripted'
     logStore.add('system', `Job Search Process: ${scripted ? 'Scripted' : 'AI-based'}`)
-    ok = scripted ? await runScriptedSearch(values, signal, () => checkpoint(signal)) : await runAiSearch(values, signal)
+    const jobs = scripted ? await runScriptedSearch(values, signal, () => checkpoint(signal)) : await runAiSearch(values, signal)
+    if (!jobs) return
+    summary = jobs.length ? await runApplications(jobs, signal) : 'No job adverts found'
+    ok = summary !== null
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
   } finally {
     if (!signal.aborted) {
       // Close any step still open after an error, then the workflow itself.
       logStore.endAll('failed')
-      if (ok) workflowTask?.end('done', { details: 'Next steps (analyse, save) are not built yet.' })
+      if (ok) workflowTask?.end('done', { details: summary ?? undefined })
       workflowTask = null
       abort = null
       setStatus('idle')

@@ -16,6 +16,7 @@ export const IPC = {
   cvLibraryList: 'cv-library:list',
   cvLibraryRead: 'cv-library:read',
   cvLibraryAdded: 'cv-library:added', // main → UI event
+  cvLibraryRemoved: 'cv-library:removed', // main → UI event
   personalInfoLoad: 'personal-info:load',
   personalInfoSave: 'personal-info:save',
   dashboardLoad: 'dashboard:load',

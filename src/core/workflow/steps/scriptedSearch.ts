@@ -1,40 +1,45 @@
 // Job Search stage, "Scripted" branch (Dashboard → Job Search Process = Scripted). Runs after step 1 "Get Entry Data":
 // 2 "Identify job sources (AI)", 3 "Filter out potential job adverts" (code + AI check + AI keep decision), 4 "Verify them (AI)",
-// 5 "Save the job advert pages" (logged; storage not built yet). Every step is logged.
+// 5 "Save the job advert pages" (saved to local storage, then handed to CV generation). Every step is logged.
 import { logStore } from '../../logs/logStore'
+import { jobStore, type JobAdvert } from '../../jobs/jobStore'
 import type { EntryValues } from './entryData'
 import { identifyJobSources } from './jobSources'
 import { filterJobAdverts } from './scriptedFilter'
 import { verifyJobAdverts } from './scriptedVerify'
 
-/** Returns true if the branch finished, false if it failed or was stopped. */
-export async function runScriptedSearch(values: EntryValues, signal: AbortSignal, checkpoint: () => Promise<boolean>): Promise<boolean> {
-  if (!(await checkpoint())) return false
+/** Returns the job adverts found, or null if the branch failed or was stopped. */
+export async function runScriptedSearch(
+  values: EntryValues,
+  signal: AbortSignal,
+  checkpoint: () => Promise<boolean>
+): Promise<JobAdvert[] | null> {
+  if (!(await checkpoint())) return null
   const step2 = logStore.task('system', 'Step 2: Identify job sources (AI)')
   const companies = await identifyJobSources(values, signal)
-  if (signal.aborted) return false
+  if (signal.aborted) return null
   if (!companies) {
     step2.end('failed')
     logStore.add('error', 'Workflow ended: Identify job sources failed')
-    return false
+    return null
   }
   step2.end()
 
-  if (!(await checkpoint())) return false
+  if (!(await checkpoint())) return null
   const step3 = logStore.task('system', 'Step 3: Filter out potential job adverts', `${companies.length} companies — company websites only`)
   const filtered = await filterJobAdverts(companies, values, signal, checkpoint)
-  if (signal.aborted) return false
+  if (signal.aborted) return null
   const potential = filtered.reduce((n, r) => n + r.candidates.length, 0)
   step3.end('done', { details: `${potential} potential job adverts from ${filtered.length}/${companies.length} companies` })
 
-  if (!(await checkpoint())) return false
+  if (!(await checkpoint())) return null
   const step4 = logStore.task('system', 'Step 4: Verify them (AI)', `${potential} pages`)
   const verified = await verifyJobAdverts(filtered, values, signal, checkpoint)
-  if (signal.aborted) return false
+  if (signal.aborted) return null
   const total = verified.reduce((n, r) => n + r.jobs.length, 0)
   step4.end('done', { details: `${total} of ${potential} pages verified as job adverts` })
 
-  if (!(await checkpoint())) return false
+  if (!(await checkpoint())) return null
   const step5 = logStore.task('system', 'Step 5: Save the job advert pages')
   logStore.add(
     'data',
@@ -44,6 +49,8 @@ export async function runScriptedSearch(values: EntryValues, signal: AbortSignal
       .map((r) => `${r.company.name} (${r.jobs.length}):\n${r.jobs.map((j) => `${j.title} — ${j.location}\n${j.url}`).join('\n')}`)
       .join('\n\n') || 'No job adverts found'
   )
-  step5.end('done', { details: 'Listed in the logs (saving to storage is not built yet)' })
-  return true
+  const jobs: JobAdvert[] = verified.flatMap((r) => r.jobs.map((j) => ({ url: j.url, company: r.company.name, title: j.title, location: j.location })))
+  const added = await jobStore.save(jobs)
+  step5.end('done', { details: `${jobs.length} saved (${added} new)` })
+  return jobs
 }

@@ -22,6 +22,7 @@ export function registerIpc(win: BrowserWindow): void {
   logStore.onUpdate((e) => !win.isDestroyed() && win.webContents.send(IPC.logsUpdate, e))
   browserController.onActionRequired((m) => !win.isDestroyed() && win.webContents.send(IPC.browserActionRequired, m))
   cvLibrary.onAdded((f) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryAdded, f))
+  cvLibrary.onRemoved((id) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryRemoved, id))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
 
   if (registered) return

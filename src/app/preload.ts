@@ -30,7 +30,8 @@ const api: Api = {
   cvLibrary: {
     list: () => ipcRenderer.invoke(IPC.cvLibraryList),
     read: (id) => ipcRenderer.invoke(IPC.cvLibraryRead, id),
-    onAdded: (cb) => subscribe<CvFile>(IPC.cvLibraryAdded, cb)
+    onAdded: (cb) => subscribe<CvFile>(IPC.cvLibraryAdded, cb),
+    onRemoved: (cb) => subscribe<string>(IPC.cvLibraryRemoved, cb)
   },
   personalInfo: {
     load: () => ipcRenderer.invoke(IPC.personalInfoLoad),

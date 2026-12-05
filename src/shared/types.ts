@@ -104,6 +104,8 @@ export interface CvFile {
   filePath: string
   /** Job description the CV was customised against. */
   jobDescription: string
+  /** Job advert the CV was made for. */
+  jobUrl?: string
   createdAt: number
 }
 
@@ -215,6 +217,8 @@ export interface Api {
     read(id: string): Promise<Uint8Array>
     /** Fires right after each CV is generated. */
     onAdded(cb: (file: CvFile) => void): () => void
+    /** Fires when a CV is deleted (Keep CVs for) or replaced; gives its id. */
+    onRemoved(cb: (id: string) => void): () => void
   }
   personalInfo: {
     load(): Promise<Partial<PersonalInfo> | null>

@@ -8,11 +8,11 @@
 import { basename } from 'node:path'
 import type { WebFrameMain } from 'electron'
 import { APPLY_FORM_PROMPT_TEMPLATE } from '../../../shared/prompts'
-import { CANDIDATE_FIELD_OPTIONS, FORM_FIELD_OPTIONS } from '../../../shared/options'
+import { FORM_FIELD_OPTIONS } from '../../../shared/options'
 import { aiClient } from '../../ai/aiClient'
 import { browserController } from '../../browser/browserController'
 import { logStore } from '../../logs/logStore'
-import { cvStore } from '../../cv/cvStore'
+import { getCandidateData } from '../../cv/candidateData'
 import { personalInfoStore } from '../../account/personalInfoStore'
 import { workflowSettings } from '../workflowSettings'
 import { fillTemplate } from './entryData'
@@ -337,34 +337,6 @@ function parseAnswer(output: string): AiAnswer {
   return { status, note: typeof data.note === 'string' ? data.note : '', actions: firstClick >= 0 ? actions.slice(0, firstClick + 1) : actions }
 }
 
-/** CV tab fields ticked in "Get candidate's data", as JSON for the prompt. */
-async function candidateData(): Promise<string> {
-  const [profile, use] = await Promise.all([cvStore.load(), workflowSettings.loadCandidateData()])
-  if (!profile) return '{}'
-  const out: Record<string, unknown> = {}
-  for (const k of ['name', 'phone', 'email', 'location', 'nationality', 'education', 'certificates', 'languages'] as const) {
-    if (use[k] && profile[k]?.trim()) out[k] = profile[k].trim()
-  }
-  const expKeys = CANDIDATE_FIELD_OPTIONS.map((o) => o.value).filter(
-    (k) => ['jobTitle', 'companyName', 'companyLocation', 'companyDescription', 'role', 'years'].includes(k) && use[k]
-  )
-  const experience = profile.experience
-    .map((e) => {
-      const src: Record<string, string> = {
-        jobTitle: e.jobTitle,
-        companyName: e.companyName,
-        companyLocation: e.location,
-        companyDescription: e.companyDescription,
-        role: e.aiGenerateRole ? '' : e.role,
-        years: e.years
-      }
-      return Object.fromEntries(expKeys.map((k) => [k, src[k]?.trim()]).filter(([, v]) => v))
-    })
-    .filter((e) => Object.keys(e).length)
-  if (experience.length) out.experience = experience
-  return JSON.stringify(out, null, 2)
-}
-
 /** Personal Information fields ticked in "Fill up the forms" that have an answer, as JSON for the prompt. */
 async function personalInfo(): Promise<string> {
   const [info, use] = await Promise.all([personalInfoStore.load(), workflowSettings.loadFormFields()])
@@ -476,7 +448,11 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     }
 
     // 2-4. Fill up the forms, upload the CV, submit — page by page.
-    const [template, candidate, personal] = await Promise.all([Promise.resolve(APPLY_FORM_PROMPT_TEMPLATE), candidateData(), personalInfo()])
+    const [template, candidate, personal] = await Promise.all([
+      Promise.resolve(APPLY_FORM_PROMPT_TEMPLATE),
+      getCandidateData().then((c) => c.json),
+      personalInfo()
+    ])
     logStore.add('data', `Application data ready${who}`, `Candidate data:\n${candidate}\n\nPersonal information:\n${personal}`)
     const history: string[] = []
     let lastSignature = ''

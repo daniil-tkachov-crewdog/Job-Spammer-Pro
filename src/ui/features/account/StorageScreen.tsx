@@ -1,5 +1,5 @@
 // Account → Storage: list of generated CVs (file name, job description on hover, created date).
-// Updates live as each CV is generated. Clicking a file name opens it in the in-app PDF viewer.
+// Updates live as each CV is generated or deleted. Clicking a file name opens it in the in-app PDF viewer.
 import { useEffect, useState } from 'react'
 import { ArrowLeft, FileText } from 'lucide-react'
 import Button from '../../components/Button'
@@ -15,7 +15,12 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     api.cvLibrary.list().then(setFiles)
-    return api.cvLibrary.onAdded((f) => setFiles((list) => [f, ...(list ?? []).filter((x) => x.id !== f.id)]))
+    const offAdded = api.cvLibrary.onAdded((f) => setFiles((list) => [f, ...(list ?? []).filter((x) => x.id !== f.id)]))
+    const offRemoved = api.cvLibrary.onRemoved((id) => setFiles((list) => list && list.filter((x) => x.id !== id)))
+    return () => {
+      offAdded()
+      offRemoved()
+    }
   }, [])
 
   const view = async (file: CvFile) => {

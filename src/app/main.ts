@@ -4,6 +4,7 @@ import { createMainWindow } from './window'
 import { registerIpc } from './ipc'
 import { logStore } from '../core/logs/logStore'
 import { aiSettings } from '../core/ai/aiSettings'
+import { cvLibrary } from '../core/cv/cvLibrary'
 
 app.whenReady().then(() => {
   const win = createMainWindow()
@@ -11,6 +12,7 @@ app.whenReady().then(() => {
   void logStore.init().then(() => {
     logStore.add('system', 'App started')
     aiSettings.init()
+    void cvLibrary.purgeExpired().catch(() => undefined)
   })
 
   app.on('activate', () => {

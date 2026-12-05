@@ -26,7 +26,8 @@ src/core/             Functionality (mostly stubs for now)
   workflow/           Start/pause/stop state machine (orchestrator)
   logs/               Log store + mock logs
   browser/            Future browser automation
-  cv/                 CV profile storage, future CV generation
+  cv/                 CV profile storage, candidate data, PDF rendering, generated CV library
+  jobs/               Saved job adverts found by the Job Search stage
   ai/                 Future AI API client
   gmail/              Future Gmail verification-code reader
   storage/            JSON file storage in user-data folder
