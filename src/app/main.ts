@@ -4,6 +4,7 @@ import { createMainWindow } from './window'
 import { registerIpc } from './ipc'
 import { logStore } from '../core/logs/logStore'
 import { aiSettings } from '../core/ai/aiSettings'
+import { emailConnector } from '../core/email/emailConnector'
 import { cvLibrary } from '../core/cv/cvLibrary'
 
 app.whenReady().then(() => {
@@ -12,6 +13,7 @@ app.whenReady().then(() => {
   void logStore.init().then(() => {
     logStore.add('system', 'App started')
     aiSettings.init()
+    emailConnector.init()
     void cvLibrary.purgeExpired().catch(() => undefined)
   })
 

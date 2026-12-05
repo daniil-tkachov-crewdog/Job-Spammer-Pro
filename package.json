@@ -13,6 +13,7 @@
     "build:win": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
+    "imapflow": "^2.12.2",
     "lucide-react": "^1.86.0",
     "pdfjs-dist": "^5.7.284",
     "react": "^19.3.1",

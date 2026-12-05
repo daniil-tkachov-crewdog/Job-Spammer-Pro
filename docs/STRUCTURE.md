@@ -29,6 +29,7 @@ src/core/             Functionality (mostly stubs for now)
   cv/                 CV profile storage, candidate data, PDF rendering, generated CV library
   jobs/               Saved job adverts found by the Job Search stage
   ai/                 Future AI API client
+  email/              Email connector: IMAP mailbox (Gmail, Outlook, ...) link + inbox sync
   gmail/              Future Gmail verification-code reader
   storage/            JSON file storage in user-data folder
 
@@ -44,7 +45,7 @@ src/ui/               Design only
     browser/          Embedded browser + address bar + action banner
     cv/               CV profile form
     account/          Coming soon
-    settings/         Settings menu + Workflow screen (flow overview + settings)
+    settings/         Settings menu + Workflow, AI connectors and Email Connector screens
 ```
 
 ## Adding a new feature

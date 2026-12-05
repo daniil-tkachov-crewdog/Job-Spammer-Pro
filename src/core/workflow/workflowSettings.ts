@@ -1,13 +1,14 @@
 // Saves and loads the per-step settings of the workflow (Settings → Workflow → step settings pop-ups).
 // "Get the entry data": which Dashboard fields are used in the job search.
 // "Get candidate's data": which CV tab fields are used in CV generation.
-// "Fill up the forms": which Personal Information fields are used to fill application forms.
+// "Fill up the forms": which Personal Information fields are used to fill application forms, and its AI prompt.
 // "Generate PDF customised CV": CV storage folder, ID in file name, how long CVs are kept.
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
 // "Filter out potential job adverts" (Scripted search): URL limit, AI check, page reading, AI keep decision.
 import type { CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
 import {
+  APPLY_FORM_PROMPT_TEMPLATE,
   CAREER_LINKS_PROMPT_TEMPLATE,
   CUSTOMISE_CV_PROMPT_TEMPLATE,
   JOB_LINKS_PROMPT_TEMPLATE,
@@ -50,7 +51,8 @@ const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: s
   jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE },
   jobLinksPrompt: { key: 'workflow-job-links-prompt', label: 'Run web search: pick job adverts prompt', default: JOB_LINKS_PROMPT_TEMPLATE },
   verifyJobsPrompt: { key: 'workflow-verify-jobs-prompt', label: 'Scripted search: verify job adverts prompt', default: VERIFY_JOBS_PROMPT_TEMPLATE },
-  customiseCvPrompt: { key: 'workflow-customise-cv-prompt', label: 'Customise the CV prompt', default: CUSTOMISE_CV_PROMPT_TEMPLATE }
+  customiseCvPrompt: { key: 'workflow-customise-cv-prompt', label: 'Customise the CV prompt', default: CUSTOMISE_CV_PROMPT_TEMPLATE },
+  applyFormPrompt: { key: 'workflow-apply-form-prompt', label: 'Fill up the forms prompt', default: APPLY_FORM_PROMPT_TEMPLATE }
 }
 
 export const workflowSettings = {

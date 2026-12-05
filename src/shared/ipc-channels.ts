@@ -38,5 +38,10 @@ export const IPC = {
   browserActionDone: 'browser:action-done',
   aiGet: 'ai:get',
   aiSave: 'ai:save',
-  aiStatusChanged: 'ai:status-changed' // main → UI event
+  aiStatusChanged: 'ai:status-changed', // main → UI event
+  emailGet: 'email:get',
+  emailSave: 'email:save',
+  emailSync: 'email:sync',
+  emailDisconnect: 'email:disconnect',
+  emailStatusChanged: 'email:status-changed' // main → UI event
 } as const

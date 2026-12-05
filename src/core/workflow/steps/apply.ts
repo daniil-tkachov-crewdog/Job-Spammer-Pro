@@ -7,7 +7,6 @@
 // Login / account creation / captcha: shows the "action required" banner and waits for the user.
 import { basename } from 'node:path'
 import type { WebFrameMain } from 'electron'
-import { APPLY_FORM_PROMPT_TEMPLATE } from '../../../shared/prompts'
 import { FORM_FIELD_OPTIONS } from '../../../shared/options'
 import { aiClient } from '../../ai/aiClient'
 import { browserController } from '../../browser/browserController'
@@ -449,7 +448,7 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
 
     // 2-4. Fill up the forms, upload the CV, submit — page by page.
     const [template, candidate, personal] = await Promise.all([
-      Promise.resolve(APPLY_FORM_PROMPT_TEMPLATE),
+      workflowSettings.loadText('applyFormPrompt'),
       getCandidateData().then((c) => c.json),
       personalInfo()
     ])

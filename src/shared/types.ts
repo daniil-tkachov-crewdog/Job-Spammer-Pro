@@ -29,7 +29,7 @@ export type SearchProcess = 'scripted' | 'ai'
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess'>
 
 /** Editable text settings of workflow steps. */
-export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt'
+export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt' | 'applyFormPrompt'
 
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>
@@ -191,6 +191,46 @@ export interface AiConnectorInfo {
   webSearch: boolean
 }
 
+/** Email providers offered in Settings → Email Connector ('custom' = any IMAP server). */
+export type EmailProvider = 'gmail' | 'outlook' | 'yahoo' | 'icloud' | 'custom'
+
+export type EmailConnectionStatus = 'missing' | 'checking' | 'connected' | 'invalid' | 'unverified'
+
+/** One inbox message as shown in the UI (headers only). */
+export interface EmailMessage {
+  uid: number
+  from: string
+  subject: string
+  /** Epoch ms. */
+  date: number
+}
+
+/** Email connector settings sent by the UI. `password` empty = keep the saved one. */
+export interface EmailConnectorInput {
+  provider: EmailProvider
+  email: string
+  password: string
+  /** Used only for 'custom'. */
+  host: string
+  port: number
+}
+
+/** Email connector info sent to the UI. The password never leaves the main process. */
+export interface EmailConnectorInfo {
+  provider: EmailProvider
+  email: string
+  host: string
+  port: number
+  hasPassword: boolean
+  status: EmailConnectionStatus
+  message?: string
+  /** Epoch ms of the last successful sync, or null. */
+  lastSyncAt: number | null
+  syncing: boolean
+  /** Newest first. */
+  messages: EmailMessage[]
+}
+
 /** The API exposed to the UI by the preload bridge as `window.api`. */
 export interface Api {
   workflow: {
@@ -255,5 +295,13 @@ export interface Api {
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
     save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
+  }
+  email: {
+    get(): Promise<EmailConnectorInfo>
+    /** Saves the settings, then checks the connection and syncs the inbox. */
+    save(input: EmailConnectorInput): Promise<EmailConnectorInfo>
+    sync(): Promise<EmailConnectorInfo>
+    disconnect(): Promise<EmailConnectorInfo>
+    onStatus(cb: (info: EmailConnectorInfo) => void): () => void
   }
 }

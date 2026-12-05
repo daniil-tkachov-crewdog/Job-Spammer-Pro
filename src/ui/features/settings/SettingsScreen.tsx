@@ -1,15 +1,17 @@
-// Settings screen: menu of settings sections (Workflow, ...). Opens the selected section in place.
+// Settings screen: menu of settings sections (Workflow, AI connectors, Email Connector). Opens the selected section in place.
 import { useState } from 'react'
-import { ChevronRight, Plug, Workflow, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Mail, Plug, Workflow, type LucideIcon } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import WorkflowSettings from './WorkflowSettings'
 import AiConnectorsSettings from './AiConnectorsSettings'
+import EmailConnectorSettings from './EmailConnectorSettings'
 
-type View = 'menu' | 'workflow' | 'ai'
+type View = 'menu' | 'workflow' | 'ai' | 'email'
 
 const MENU: { view: Exclude<View, 'menu'>; label: string; icon: LucideIcon }[] = [
   { view: 'workflow', label: 'Workflow', icon: Workflow },
-  { view: 'ai', label: 'AI connectors', icon: Plug }
+  { view: 'ai', label: 'AI connectors', icon: Plug },
+  { view: 'email', label: 'Email Connector', icon: Mail }
 ]
 
 export default function SettingsScreen() {
@@ -17,6 +19,7 @@ export default function SettingsScreen() {
 
   if (view === 'workflow') return <WorkflowSettings onBack={() => setView('menu')} />
   if (view === 'ai') return <AiConnectorsSettings onBack={() => setView('menu')} />
+  if (view === 'email') return <EmailConnectorSettings onBack={() => setView('menu')} />
 
   return (
     <div className="mx-auto max-w-3xl p-8">

@@ -1,4 +1,5 @@
-// Pop-up content for the "Fill up the forms" step: choose which Personal Information fields are used to fill application forms.
+// Pop-up content for the "Fill up the forms" step: choose which Personal Information fields are used to fill application forms,
+// and edit the AI prompt sent once per application form page. One Save button saves both.
 import { useEffect, useState } from 'react'
 import { Check, CheckCheck, Save } from 'lucide-react'
 import Button from '../../components/Button'
@@ -8,13 +9,19 @@ import type { FormFieldsSettings as Settings, FormField } from '../../../shared/
 
 export default function FormFieldsSettings({ onSaved }: { onSaved: () => void }) {
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [prompt, setPrompt] = useState<string | null>(null)
+  const [savedPrompt, setSavedPrompt] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     api.workflowSettings.loadFormFields().then(setSettings)
+    api.workflowSettings.loadText('applyFormPrompt').then((v) => {
+      setPrompt(v)
+      setSavedPrompt(v)
+    })
   }, [])
 
-  if (!settings) return <p className="text-sm text-muted">Loading…</p>
+  if (!settings || prompt === null) return <p className="text-sm text-muted">Loading…</p>
 
   const toggle = (f: FormField) => setSettings({ ...settings, [f]: !settings[f] })
   const selectAll = () => setSettings(Object.fromEntries(FORM_FIELD_OPTIONS.map((o) => [o.value, true])) as Settings)
@@ -24,6 +31,7 @@ export default function FormFieldsSettings({ onSaved }: { onSaved: () => void })
     setSaving(true)
     try {
       await api.workflowSettings.saveFormFields(settings)
+      if (prompt !== savedPrompt) await api.workflowSettings.saveText('applyFormPrompt', prompt)
       onSaved()
     } finally {
       setSaving(false)
@@ -64,6 +72,22 @@ export default function FormFieldsSettings({ onSaved }: { onSaved: () => void })
           )
         })}
       </ul>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm text-muted">AI prompt</span>
+        <span className="text-xs text-muted">
+          Sent once per application form page. Filled in automatically: {'{JOB_URL}'} = job advert, {'{CANDIDATE_DATA}'} = CV tab fields
+          ticked in 'Get candidate's data', {'{PERSONAL_INFO}'} = fields ticked above, {'{CV_FILE}'} = CV file name, {'{PAGE}'} = page
+          URL, title, headings, errors and text, {'{FIELDS}'} = form fields and buttons with ids, {'{HISTORY}'} = actions on earlier
+          pages, {'{TODAY}'} = today's date. The AI must answer with the same JSON format.
+        </span>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          rows={18}
+          className="resize-y rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-text outline-none focus:border-accent"
+        />
+      </div>
 
       <div className="flex justify-end">
         <Button icon={<Save size={16} />} onClick={save} disabled={saving} className="px-8">

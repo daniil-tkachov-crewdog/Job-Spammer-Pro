@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CandidateDataSettings, CVProfile, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CandidateDataSettings, CVProfile, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -10,6 +10,7 @@ import { cvLibrary } from '../core/cv/cvLibrary'
 import { personalInfoStore } from '../core/account/personalInfoStore'
 import { dashboardStore } from '../core/workflow/dashboardStore'
 import { aiSettings } from '../core/ai/aiSettings'
+import { emailConnector } from '../core/email/emailConnector'
 import { workflowSettings } from '../core/workflow/workflowSettings'
 import { browserController } from '../core/browser/browserController'
 
@@ -24,6 +25,7 @@ export function registerIpc(win: BrowserWindow): void {
   cvLibrary.onAdded((f) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryAdded, f))
   cvLibrary.onRemoved((id) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryRemoved, id))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
+  emailConnector.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.emailStatusChanged, i))
 
   if (registered) return
   registered = true
@@ -71,6 +73,10 @@ export function registerIpc(win: BrowserWindow): void {
     browserController.confirmUserAction()
     logStore.add('system', 'User clicked Done in the Browser tab')
   })
+  ipcMain.handle(IPC.emailGet, () => emailConnector.get())
+  ipcMain.handle(IPC.emailSave, (_e, input: EmailConnectorInput) => emailConnector.save(input))
+  ipcMain.handle(IPC.emailSync, () => emailConnector.sync())
+  ipcMain.handle(IPC.emailDisconnect, () => emailConnector.disconnect())
   ipcMain.handle(IPC.aiGet, () => aiSettings.get())
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
     aiSettings.save(name, key, model, webSearch)
