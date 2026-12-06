@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiModelSettings, CandidateDataSettings, CVProfile, DbEntryInput, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { AiModelSettings, CandidateDataSettings, CreateAccountInput, CVProfile, DbEntryInput, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -16,6 +16,8 @@ import { browserController } from '../core/browser/browserController'
 import { reportStore } from '../core/reports/reportStore'
 import { sourceDb } from '../core/database/sourceDb'
 import { suggestJobTitles } from '../core/ai/jobTitleSuggestions'
+import { createAccountSettings } from '../core/account/createAccountSettings'
+import { accountStore } from '../core/account/accountStore'
 
 let registered = false
 
@@ -32,6 +34,7 @@ export function registerIpc(win: BrowserWindow): void {
   workflowSettings.onJobSourceChange((s) => !win.isDestroyed() && win.webContents.send(IPC.jobSourceChanged, s))
   reportStore.onNew((r) => !win.isDestroyed() && win.webContents.send(IPC.reportsNew, r))
   sourceDb.onChange((s) => !win.isDestroyed() && win.webContents.send(IPC.dbChanged, s))
+  accountStore.onChange((a) => !win.isDestroyed() && win.webContents.send(IPC.accountsChanged, a))
 
   if (registered) return
   registered = true
@@ -75,6 +78,9 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.filterSave, (_e, s: FilterStepSettings) => workflowSettings.saveFilter(s))
   ipcMain.handle(IPC.jobSourceLoad, () => workflowSettings.loadJobSource())
   ipcMain.handle(IPC.jobSourceSave, (_e, s: JobSource) => workflowSettings.saveJobSource(s))
+  ipcMain.handle(IPC.createAccountLoad, () => createAccountSettings.load())
+  ipcMain.handle(IPC.createAccountSave, (_e, i: CreateAccountInput) => createAccountSettings.save(i))
+  ipcMain.handle(IPC.accountsList, () => accountStore.list())
   ipcMain.handle(IPC.pickFolder, async (e) => {
     const parent = BrowserWindow.fromWebContents(e.sender)
     const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }

@@ -2,8 +2,9 @@
 // IMAP server) with an app password, checks the connection and syncs the newest inbox messages (headers only).
 // The password is stored encrypted with Electron safeStorage and never leaves the main process.
 // Syncs at app start, every SYNC_EVERY_MS while connected, and on "Sync now".
+// "Create an account" reads new emails with their text (inbox + spam) to find verification codes / links.
 import { safeStorage } from 'electron'
-import { ImapFlow } from 'imapflow'
+import { ImapFlow, type MessageStructureObject } from 'imapflow'
 import type { EmailConnectionStatus, EmailConnectorInfo, EmailConnectorInput, EmailMessage, EmailProvider } from '../../shared/types'
 import { EMAIL_PROVIDERS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
@@ -119,6 +120,104 @@ async function fetchInbox(s: Stored): Promise<EmailMessage[]> {
   }
 }
 
+/** An email with its text, read for "Create an account" (verification codes / links). */
+export interface EmailWithText {
+  /** "<mailbox>:<uid>", unique across the folders read. */
+  id: string
+  from: string
+  subject: string
+  date: number
+  /** Body as plain text; links kept as "text [url]". */
+  text: string
+}
+
+const MAX_BODY_BYTES = 300_000
+const NEW_MAIL_SCAN = 20
+
+/** The text/plain part (or else text/html) of a message, skipping attachments. */
+function textPart(node: MessageStructureObject | undefined, type: string): MessageStructureObject | null {
+  if (!node) return null
+  if (node.type === type && node.disposition !== 'attachment') return node
+  for (const c of node.childNodes ?? []) {
+    const r = textPart(c, type)
+    if (r) return r
+  }
+  return null
+}
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, text: string) => ` ${text.replace(/<[^>]+>/g, ' ')} [${href}] `)
+    .replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim()
+}
+
+async function streamText(stream: NodeJS.ReadableStream): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const c of stream) chunks.push(typeof c === 'string' ? Buffer.from(c) : (c as Buffer))
+  return Buffer.concat(chunks).toString('utf-8')
+}
+
+/** Emails received at or after `since` (epoch ms) in the inbox and the spam folder, newest first, minus the ids in `skip`. */
+async function fetchNewWithText(s: Stored, since: number, skip: Set<string>): Promise<EmailWithText[]> {
+  const c = client(s)
+  c.on('error', () => undefined)
+  await c.connect()
+  try {
+    const boxes = ['INBOX']
+    const junk = (await c.list().catch(() => [])).find((b) => b.specialUse === '\\Junk')
+    if (junk) boxes.push(junk.path)
+    const out: EmailWithText[] = []
+    for (const box of boxes) {
+      const lock = await c.getMailboxLock(box)
+      try {
+        // IMAP SINCE is day-based: search from the day before, then filter by the exact receive time.
+        const uids = await c.search({ since: new Date(since - 86_400_000) }, { uid: true })
+        if (!uids || !uids.length) continue
+        const metas: { uid: number; from: string; subject: string; date: number; structure?: MessageStructureObject }[] = []
+        for await (const m of c.fetch(uids.slice(-NEW_MAIL_SCAN).join(','), { uid: true, envelope: true, internalDate: true, bodyStructure: true }, { uid: true })) {
+          const date = new Date(m.internalDate ?? m.envelope?.date ?? 0).getTime()
+          if (date < since || skip.has(`${box}:${m.uid}`)) continue
+          const from = m.envelope?.from?.[0]
+          metas.push({
+            uid: m.uid,
+            from: from ? (from.name ? `${from.name} <${from.address ?? ''}>` : from.address ?? '') : '',
+            subject: m.envelope?.subject ?? '(no subject)',
+            date,
+            structure: m.bodyStructure
+          })
+        }
+        for (const m of metas) {
+          const plain = textPart(m.structure, 'text/plain')
+          const part = plain ?? textPart(m.structure, 'text/html')
+          let text = ''
+          if (part) {
+            const d = await c.download(String(m.uid), part.part ?? '1', { uid: true, maxBytes: MAX_BODY_BYTES }).catch(() => null)
+            if (d?.content) text = await streamText(d.content)
+            if (!plain || /<html|<body|<a\s/i.test(text)) text = htmlToText(text)
+          }
+          out.push({ id: `${box}:${m.uid}`, from: m.from, subject: m.subject, date: m.date, text })
+        }
+      } finally {
+        lock.release()
+      }
+    }
+    return out.sort((a, b) => b.date - a.date)
+  } finally {
+    await c.logout().catch(() => c.close())
+  }
+}
+
 function readable(err: unknown): { status: EmailConnectionStatus; text: string } {
   const e = err as { authenticationFailed?: boolean; responseText?: string; code?: string; message?: string }
   if (e?.authenticationFailed) {
@@ -212,6 +311,26 @@ export const emailConnector = {
     logStore.add('system', `Email connector disconnected${s?.email ? `: ${s.email}` : ''}`, 'Saved email and password removed')
     await emit('missing')
     return info()
+  },
+
+  /** The linked email address, or '' if no mailbox is linked. */
+  async address(): Promise<string> {
+    const s = await stored()
+    return s?.password ? s.email : ''
+  },
+
+  /**
+   * Emails (with their text) received at or after `since` (epoch ms), inbox + spam, newest first; ids in `skip` are left out.
+   * Throws if no mailbox is linked or the mail server cannot be read.
+   */
+  async newEmails(since: number, skip: Set<string>): Promise<EmailWithText[]> {
+    const s = await stored()
+    if (!s?.password) throw new Error('No mailbox linked in Settings → Email Connector')
+    try {
+      return await fetchNewWithText(s, since, skip)
+    } catch (err) {
+      throw new Error(readable(err).text)
+    }
   },
 
   /** Newest synced inbox messages (headers only), for core modules. */

@@ -1,10 +1,14 @@
 // Application Process steps, for one job advert, all shown live in the Browser tab and written to the logs:
 // 1 "Click the Apply button" — opens the advert and clicks its Apply button (found by text, no AI cost).
-// 2 "Fill up the forms" — page by page: reads every form field and button (all frames, iframes included) as text,
+// 2 "Create an account" — sign-up / log-in walls: signs up with the linked email and the fixed password, resets the
+//   password if the account exists, reads the verification email (createAccount.ts). Off / not set up → asks the user.
+// 3 "Fill up the forms" — page by page: reads every form field and button (all frames, iframes included) as text,
 //   asks the AI what to fill/select/tick/click, and does it. No screenshots are ever sent to the AI.
-// 3 "Upload CV file" — attaches the customised CV PDF to the upload field the AI picked (Chrome DevTools Protocol).
-// 4 "Finish application process" — the AI clicks Submit and reports when the page confirms the application.
-// Login / account creation / captcha: shows the "action required" banner and waits for the user.
+// 4 "Upload CV file" — attaches the customised CV PDF to the upload field the AI picked (Chrome DevTools Protocol).
+// 5 "Finish application process" — the AI clicks Submit and reports when the page confirms the application.
+// Captcha (and log-in walls when "Create an account" is off): shows the "action required" banner and waits for the user.
+// "Create an account" trouble (no verification email, stuck, AI gives up): first a full page read with every clickable
+// element, then the user is asked for help as often as needed; the account step never ends the application by itself.
 import { basename } from 'node:path'
 import type { WebFrameMain } from 'electron'
 import { FORM_FIELD_OPTIONS } from '../../../shared/options'
@@ -15,6 +19,7 @@ import { getCandidateData } from '../../cv/candidateData'
 import { personalInfoStore } from '../../account/personalInfoStore'
 import { workflowSettings } from '../workflowSettings'
 import { fillTemplate } from './entryData'
+import { loadAccountContext, PASSWORD_TOKEN, recordAccount, waitForVerificationEmail, withPassword, type AccountContext } from './createAccount'
 
 export interface ApplyJob {
   /** Job advert URL. */
@@ -48,6 +53,10 @@ const FULL_PAGE_TEXT_CHARS = 15_000
 const MAX_CLICKABLES = 150
 const MAX_AI_FAILURES = 2
 const MAX_USER_WAITS = 3
+/** Verification emails waited for before asking the user (counter restarts after the user helps). */
+const MAX_EMAIL_WAITS = 4
+/** Extra pages allowed for the account step (sign-up, verification, password reset, log-in). */
+const MAX_ACCOUNT_PAGES = 20
 const LOAD_TIMEOUT_MS = 120_000
 const SETTLE_MAX_MS = 30_000
 const SETTLE_POLL_MS = 500
@@ -294,12 +303,19 @@ interface PageSnapshot {
   signature: string
 }
 
-type AiAction = { type: 'fill' | 'select' | 'check' | 'choose' | 'upload_cv' | 'click'; id: string; value?: unknown }
+type AiAction = { type: 'fill' | 'select' | 'check' | 'choose' | 'upload_cv' | 'click' | 'open_job'; id: string; value?: unknown }
+
+type AiStatus = 'continue' | 'submitted' | 'needs_user' | 'cannot_apply' | 'await_email'
+const STATUSES: AiStatus[] = ['continue', 'submitted', 'needs_user', 'cannot_apply', 'await_email']
+const ACTIONS: AiAction['type'][] = ['fill', 'select', 'check', 'choose', 'upload_cv', 'click', 'open_job']
+const ACCOUNT_STEPS = ['created', 'password_reset', 'logged_in'] as const
 
 interface AiAnswer {
-  status: 'continue' | 'submitted' | 'needs_user' | 'cannot_apply'
+  status: AiStatus
   note: string
   actions: AiAction[]
+  /** "Create an account": the account step this page did. */
+  account?: (typeof ACCOUNT_STEPS)[number]
 }
 
 /** Added to the prompt in stuck mode (also when the user has their own saved prompt). */
@@ -377,15 +393,14 @@ function parseAnswer(output: string): AiAnswer {
   const end = output.lastIndexOf('}')
   const data = JSON.parse(start >= 0 && end > start ? output.slice(start, end + 1) : output) as Partial<AiAnswer>
   const status = data.status
-  if (status !== 'continue' && status !== 'submitted' && status !== 'needs_user' && status !== 'cannot_apply') {
-    throw new Error(`Unknown status in AI answer: ${String(status)}`)
-  }
-  const actions = (Array.isArray(data.actions) ? data.actions : []).filter(
-    (a): a is AiAction => !!a && typeof a.id === 'string' && ['fill', 'select', 'check', 'choose', 'upload_cv', 'click'].includes(a.type)
-  )
-  // Nothing may run after a click: it can leave the page.
-  const firstClick = actions.findIndex((a) => a.type === 'click')
-  return { status, note: typeof data.note === 'string' ? data.note : '', actions: firstClick >= 0 ? actions.slice(0, firstClick + 1) : actions }
+  if (!status || !STATUSES.includes(status)) throw new Error(`Unknown status in AI answer: ${String(status)}`)
+  const actions = (Array.isArray(data.actions) ? data.actions : [])
+    .map((a) => (a && a.type === 'open_job' ? { ...a, id: '' } : a))
+    .filter((a): a is AiAction => !!a && typeof a.id === 'string' && ACTIONS.includes(a.type))
+  // Nothing may run after a click / open_job: it can leave the page.
+  const firstClick = actions.findIndex((a) => a.type === 'click' || a.type === 'open_job')
+  const account = ACCOUNT_STEPS.find((s) => s === data.account)
+  return { status, note: typeof data.note === 'string' ? data.note : '', actions: firstClick >= 0 ? actions.slice(0, firstClick + 1) : actions, account }
 }
 
 /** Personal Information fields ticked in "Fill up the forms" that have an answer, as JSON for the prompt. */
@@ -399,8 +414,26 @@ async function personalInfo(): Promise<string> {
   return JSON.stringify(out, null, 2)
 }
 
+/** Opens the job advert and clicks its Apply button (found by text). Returns the button text, or null if none was found. */
+async function openAdvert(url: string, signal: AbortSignal): Promise<string | null> {
+  await browserController.navigate(url, LOAD_TIMEOUT_MS)
+  await settle(signal)
+  let clicked: string | null = null
+  for (const frame of (await browserController.frames()).filter((f) => !SKIP_FRAME.test(f.url))) {
+    clicked = (await frame.executeJavaScript(CLICK_APPLY_JS).catch(() => null)) as string | null
+    if (clicked) break
+  }
+  if (clicked && !signal.aborted) await settle(signal)
+  return clicked
+}
+
 /** Does one AI action on the page and logs it. Returns a history line, or throws with a readable message. */
-async function act(a: AiAction, snap: PageSnapshot, job: ApplyJob, signal: AbortSignal): Promise<string> {
+async function act(a: AiAction, snap: PageSnapshot, job: ApplyJob, signal: AbortSignal, account: AccountContext | null): Promise<string> {
+  if (a.type === 'open_job') {
+    const clicked = await openAdvert(job.url, signal)
+    logStore.add('apply', 'Opened the job advert again', clicked ? `Clicked "${clicked}"\n${job.url}` : `No Apply button found by text\n${job.url}`)
+    return `opened the job advert again${clicked ? ` and clicked "${clicked}"` : ' (no Apply button found by text)'}`
+  }
   const field = snap.fields.find((f) => f.id === a.id)
   const frame = snap.frameOf.get(a.id)
   if (!field || !frame) throw new Error(`Unknown field id ${a.id}`)
@@ -413,7 +446,9 @@ async function act(a: AiAction, snap: PageSnapshot, job: ApplyJob, signal: Abort
 
   switch (a.type) {
     case 'fill': {
-      const value = String(a.value ?? '')
+      const raw = String(a.value ?? '')
+      const secret = raw.includes(PASSWORD_TOKEN)
+      const value = withPassword(raw, account)
       if (/^(date|month|time|datetime-local|week|color|range)$/.test(field.kind)) {
         await run('set', value)
       } else {
@@ -423,8 +458,8 @@ async function act(a: AiAction, snap: PageSnapshot, job: ApplyJob, signal: Abort
         const r = await run('commit')
         if (value && !r.value?.includes(value.slice(0, 20))) await run('set', value)
       }
-      logStore.add('apply', `Filled ${name}`, value)
-      return `filled ${name} = "${value.slice(0, 80)}"`
+      logStore.add('apply', `Filled ${name}`, secret ? '•••••••• (account password)' : value)
+      return `filled ${name} = "${(secret ? raw : value).slice(0, 80)}"`
     }
     case 'select': {
       const r = await run('select', String(a.value ?? ''))
@@ -487,16 +522,9 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     if (!(await checkpoint())) return finish('stopped')
     const step1 = logStore.task('apply', `Step: Click the Apply button${who}`, job.url)
     try {
-      await browserController.navigate(job.url, LOAD_TIMEOUT_MS)
-      await settle(signal)
-      let clicked: string | null = null
-      for (const frame of (await browserController.frames()).filter((f) => !SKIP_FRAME.test(f.url))) {
-        clicked = (await frame.executeJavaScript(CLICK_APPLY_JS).catch(() => null)) as string | null
-        if (clicked) break
-      }
+      const clicked = await openAdvert(job.url, signal)
       if (signal.aborted) return finish('stopped')
       if (clicked) {
-        await settle(signal)
         step1.end('done', { details: `Clicked "${clicked}"\n${await browserController.url()}` })
       } else {
         step1.end('done', { details: 'No Apply button found by text — the AI reads the page instead' })
@@ -508,11 +536,12 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       return finish('failed', msg(err))
     }
 
-    // 2-4. Fill up the forms, upload the CV, submit — page by page.
-    const [template, candidate, personal] = await Promise.all([
+    // 2-5. Create an account (when asked), fill up the forms, upload the CV, submit — page by page.
+    const [template, candidate, personal, account] = await Promise.all([
       workflowSettings.loadText('applyFormPrompt'),
       getCandidateData().then((c) => c.json),
-      personalInfo()
+      personalInfo(),
+      loadAccountContext(who)
     ])
     logStore.add('data', `Application data ready${who}`, `Candidate data:\n${candidate}\n\nPersonal information:\n${personal}`)
     const history: string[] = []
@@ -520,12 +549,19 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     const actionFailures = new Map<string, number>()
     let aiFailures = 0
     let userWaits = 0
+    let emailWaits = 0
+    let maxPages = MAX_PAGES
+    /** "Create an account" is in progress: help requests are not limited and it never ends the application. */
+    let accountBusy = false
+    const onAccountStep = (snap: PageSnapshot): boolean => !!account && (accountBusy || snap.fields.some((f) => f.kind === 'password'))
+    /** When the last page's actions started: verification emails are looked for from then on. */
+    let actionsAt = Date.now()
     /** Stuck mode: read the full page next time. */
     let full = false
 
     /** Shows the "action required" banner and waits. 'done' = carry on, 'stopped' = workflow stopped, 'limit' = asked too often. */
-    const askUser = async (note: string, url: string): Promise<'done' | 'stopped' | 'limit'> => {
-      if (++userWaits > MAX_USER_WAITS) return 'limit'
+    const askUser = async (note: string, url: string, unlimited = false): Promise<'done' | 'stopped' | 'limit'> => {
+      if (!unlimited && ++userWaits > MAX_USER_WAITS) return 'limit'
       const message = `Action required: ${note} — click Done when finished`
       logStore.add('action-required', `${message}${who}`, url)
       const ok = await browserController.waitForUser(message, async () => (await browserController.url()) !== url, signal)
@@ -539,9 +575,9 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       return 'done'
     }
     /** Stuck even with the full page read: asks the user for help. Returns a result to finish with, or null to carry on. */
-    const stuckHelp = async (reason: string, url: string, pageNo: number): Promise<ApplyResult | null> => {
+    const stuckHelp = async (reason: string, url: string, pageNo: number, unlimited = false): Promise<ApplyResult | null> => {
       logStore.add('error', `Application stuck${who}`, `${reason}\n${url}`)
-      const r = await askUser(`the app is stuck (${reason}) — please finish this page in the Browser tab`, url)
+      const r = await askUser(`the app is stuck (${reason}) — please finish this page in the Browser tab`, url, unlimited)
       if (r === 'stopped') return finish('stopped')
       if (r === 'limit') return finish('needs_user', `Stuck: ${reason}`)
       history.push(`page ${pageNo}: the app was stuck (${reason}); the user finished the page`)
@@ -553,7 +589,7 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       logStore.add('apply', `Stuck — reading the full page and every clickable element${who}`, `${reason}\n${url}`)
     }
 
-    for (let pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
+    for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
       if (!(await checkpoint())) return finish('stopped')
 
       const read = logStore.task('apply', `Step: Fill up the forms — page ${pageNo}${who}`)
@@ -564,7 +600,7 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
         pageSeen.set(snap.signature, seen)
         if (seen >= MAX_SAME_PAGE && full) {
           read.end('failed')
-          const r = await stuckHelp(`the same page came back ${seen} times`, snap.url, pageNo)
+          const r = await stuckHelp(`the same page came back ${seen} times`, snap.url, pageNo, onAccountStep(snap))
           if (r) return r
           continue
         }
@@ -578,6 +614,9 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
         return finish('failed', msg(err))
       }
       read.end('done', { details: `${snap.url}\n${snap.fields.length} fields and buttons read${full ? ' (full page read)' : ''}` })
+      const accountPage = onAccountStep(snap)
+      // Account pages do not use up the application's page budget.
+      if (accountPage && maxPages < MAX_PAGES + MAX_ACCOUNT_PAGES) maxPages++
       logStore.add('data', `Page ${pageNo}: ${snap.fields.length} fields${full ? ' (full page read)' : ''}${who}`, `${snap.page}\n\n${snap.fields.map(fieldLine).join('\n') || 'No fields'}`)
 
       const prompt =
@@ -590,7 +629,7 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
           HISTORY: history.slice(-MAX_HISTORY_LINES).join('\n') || 'none',
           PAGE: snap.page,
           FIELDS: snap.fields.map(fieldLine).join('\n') || 'No fields'
-        }) + (full ? STUCK_NOTE : '')
+        }) + (account ? account.note : '') + (full ? STUCK_NOTE : '')
       const ai = logStore.task('ai', `AI task: fill application page ${pageNo}${full ? ' (full page read)' : ''}${who}`, prompt)
       let answer: AiAnswer
       try {
@@ -606,6 +645,76 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
         continue
       }
       if (signal.aborted) return finish('stopped')
+      if (!account && answer.status === 'await_email') answer = { ...answer, status: 'needs_user' }
+      if (account && answer.account && answer.status !== 'continue') await recordAccount(snap.url, account, answer.account, who)
+      if (answer.account) accountBusy = answer.account !== 'logged_in'
+
+      if (account && answer.status === 'await_email') {
+        accountBusy = true
+        if (++emailWaits > MAX_EMAIL_WAITS) {
+          logStore.add('error', `Account verification is not finishing${who}`, `${emailWaits - 1} verification emails waited for\n${snap.url}`)
+          const r = await askUser(`the account verification is not finishing — please verify the account (${account.email}) in the Browser tab`, snap.url, true)
+          if (r === 'stopped') return finish('stopped')
+          emailWaits = 0
+          history.push(`page ${pageNo}: account verification was not finishing; the user verified the account`)
+          continue
+        }
+        const mail = await waitForVerificationEmail(account, snap.url, answer.note, actionsAt, signal, who)
+        if (signal.aborted) return finish('stopped')
+        if (!mail) {
+          const waited = `${Math.round(account.waitMs / 1000)}s`
+          if (!full) {
+            // 1st try: full page read + every clickable element, so the AI can resend the email or find another way.
+            goFull(`no verification email arrived within ${waited}`, snap.url)
+            history.push(
+              `page ${pageNo}: NO verification email arrived within ${waited} (inbox and spam checked). Find another way: click ` +
+                `"resend code / email", check the email address shown on the page, or any other way forward; after resending return "await_email" again`
+            )
+            continue
+          }
+          // Still nothing: ask the user (as often as needed), then carry on.
+          const r = await askUser(`no verification email arrived in ${account.email} — please verify the account in the Browser tab`, snap.url, true)
+          if (r === 'stopped') return finish('stopped')
+          history.push(`page ${pageNo}: no verification email arrived; the user verified the account`)
+          continue
+        }
+        if (mail.code) {
+          history.push(`page ${pageNo}: verification email "${mail.subject}" has the code "${mail.code}": enter it on the page`)
+          logStore.add('apply', `Verification code received${who}`, `${mail.subject}\nCode: ${mail.code}`)
+        } else if (mail.link) {
+          try {
+            await browserController.navigate(mail.link, LOAD_TIMEOUT_MS)
+            await settle(signal)
+            history.push(`page ${pageNo}: opened the link from the verification email "${mail.subject}"`)
+            logStore.add('apply', `Opened the verification link${who}`, `${mail.subject}\n${mail.link}`)
+          } catch (err) {
+            if (signal.aborted) return finish('stopped')
+            logStore.add('error', `Could not open the verification link${who}`, `${mail.link}\n${msg(err)}`)
+            history.push(`page ${pageNo}: the link from the verification email could not be opened`)
+          }
+        }
+        if (mail.instructions) history.push(`page ${pageNo}: the verification email says: ${mail.instructions}`)
+        // New information for the AI: the same page coming back is not being stuck.
+        pageSeen.clear()
+        actionFailures.clear()
+        full = false
+        actionsAt = Date.now()
+        continue
+      }
+
+      // Account step: the AI gives up (not a captcha) → first a full page read with every clickable element, then the user.
+      if (accountPage && (answer.status === 'needs_user' || answer.status === 'cannot_apply')) {
+        logStore.add('error', `Create an account: the AI is stuck${who}`, `${answer.note}\n${snap.url}`)
+        if (!full && !snap.captcha) {
+          goFull(`the AI could not finish the account step: ${answer.note}`, snap.url)
+          history.push(`page ${pageNo}: the account step did not go through (${answer.note}); retrying with the full page`)
+          continue
+        }
+        const r = await askUser(`${answer.note || 'the account step did not go through'} — please finish it in the Browser tab`, snap.url, true)
+        if (r === 'stopped') return finish('stopped')
+        history.push(`page ${pageNo}: the user finished the account step: ${answer.note}`)
+        continue
+      }
 
       if (answer.status === 'submitted') {
         const done = logStore.task('apply', `Step: Finish application process${who}`, snap.url)
@@ -631,7 +740,7 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       if (!answer.actions.length) {
         logStore.add('error', `AI gave no actions for page ${pageNo}${who}`, answer.note)
         if (full) {
-          const r = await stuckHelp('the AI found nothing to do on this page', snap.url, pageNo)
+          const r = await stuckHelp('the AI found nothing to do on this page', snap.url, pageNo, accountPage)
           if (r) return r
         } else goFull('the AI found nothing to do', snap.url)
         continue
@@ -639,10 +748,11 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       logStore.add('apply', `Page ${pageNo}: ${answer.actions.length} actions${who}`, answer.note)
       const done: string[] = []
       let stuck = ''
+      actionsAt = Date.now()
       for (const a of answer.actions) {
         if (!(await checkpoint())) return finish('stopped')
         try {
-          done.push(await act(a, snap, job, signal))
+          done.push(await act(a, snap, job, signal, account))
           await browserController.sleep(a.type === 'click' ? 0 : 300, signal)
         } catch (err) {
           if (signal.aborted) return finish('stopped')
@@ -660,16 +770,18 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
         }
       }
       history.push(`page ${pageNo}: ${done.join('; ')}`)
+      if (account && answer.account && !stuck) await recordAccount(snap.url, account, answer.account, who)
+      if (answer.actions.some((a) => a.type === 'open_job')) accountBusy = false
       if (stuck) {
-        const r = await stuckHelp(stuck, snap.url, pageNo)
+        const r = await stuckHelp(stuck, snap.url, pageNo, accountPage)
         if (r) return r
         continue
       }
       await settle(signal)
     }
 
-    logStore.add('error', `Application not finished after ${MAX_PAGES} pages${who}`, job.url)
-    return finish('failed', `Not finished after ${MAX_PAGES} pages`)
+    logStore.add('error', `Application not finished after ${maxPages} pages${who}`, job.url)
+    return finish('failed', `Not finished after ${maxPages} pages`)
   } catch (err) {
     if (signal.aborted) return finish('stopped')
     logStore.add('error', `Application error${who}`, msg(err))

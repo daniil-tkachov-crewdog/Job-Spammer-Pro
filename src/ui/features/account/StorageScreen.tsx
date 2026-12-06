@@ -1,23 +1,36 @@
-// Account → Storage: two folders, "CVs" and "Reports".
+// Account → Storage: three folders, "CVs", "Reports" and "Accounts".
 // CVs: generated CVs (file name, job description on hover, created date); clicking a file opens the in-app PDF viewer.
 // Reports: saved workflow reports (<storage>/reports); clicking one opens the full report.
-// Both update live as files are created or deleted.
+// Accounts: website accounts created or used by the "Create an account" step (domain, email, last step, dates).
+// All update live as files / accounts are created or deleted.
 import { useEffect, useState } from 'react'
-import { ArrowLeft, FileText, Folder, FolderOpen } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FileText, Folder, FolderOpen } from 'lucide-react'
 import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import PdfViewer from '../../components/PdfViewer'
 import ScreenHeader from '../../components/ScreenHeader'
 import { api } from '../../hooks/useApi'
-import type { CvFile, WorkflowReport } from '../../../shared/types'
+import type { CvFile, SiteAccount, SiteAccountStatus, WorkflowReport } from '../../../shared/types'
 import { OutcomeBadge, ReportView } from '../dashboard/WorkflowReport'
+
+const ACCOUNT_STATUS: Record<SiteAccountStatus, string> = {
+  created: 'Account created',
+  password_reset: 'Password reset',
+  logged_in: 'Logged in'
+}
 
 export default function StorageScreen({ onBack }: { onBack: () => void }) {
   const [files, setFiles] = useState<CvFile[] | null>(null)
   const [open, setOpen] = useState<{ file: CvFile; data?: Uint8Array; error?: string } | null>(null)
-  const [folder, setFolder] = useState<'cvs' | 'reports'>('cvs')
+  const [folder, setFolder] = useState<'cvs' | 'reports' | 'accounts'>('cvs')
+  const [accounts, setAccounts] = useState<SiteAccount[] | null>(null)
   const [reports, setReports] = useState<WorkflowReport[] | null>(null)
   const [openReport, setOpenReport] = useState<WorkflowReport | null>(null)
+
+  useEffect(() => {
+    api.accounts.list().then(setAccounts).catch(() => setAccounts([]))
+    return api.accounts.onChange(setAccounts)
+  }, [])
 
   useEffect(() => {
     api.reports.list().then(setReports).catch(() => setReports([]))
@@ -47,7 +60,7 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
     <div className="mx-auto max-w-4xl p-8">
       <ScreenHeader
         title="Storage"
-        subtitle="Generated CVs and workflow reports. New ones appear here as soon as they are created."
+        subtitle="Generated CVs, workflow reports and website accounts. New ones appear here as soon as they are created."
         right={
           <Button variant="secondary" icon={<ArrowLeft size={16} />} onClick={onBack}>
             Back
@@ -59,7 +72,8 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
         {(
           [
             { id: 'cvs', label: 'CVs', count: files?.length },
-            { id: 'reports', label: 'Reports', count: reports?.length }
+            { id: 'reports', label: 'Reports', count: reports?.length },
+            { id: 'accounts', label: 'Accounts', count: accounts?.length }
           ] as const
         ).map((f) => {
           const Icon = folder === f.id ? FolderOpen : Folder
@@ -80,7 +94,47 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
         })}
       </div>
 
-      {folder === 'reports' ? (
+      {folder === 'accounts' ? (
+        accounts === null ? (
+          <p className="text-sm text-muted">Loading…</p>
+        ) : accounts.length === 0 ? (
+          <p className="rounded-xl border border-border bg-surface p-6 text-sm text-muted">
+            No accounts yet. Websites where the "Create an account" step creates or uses an account appear here.
+          </p>
+        ) : (
+          <div className="rounded-xl border border-border bg-surface">
+            <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_auto_auto] gap-4 border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
+              <span>Website</span>
+              <span>Email</span>
+              <span>Last step</span>
+              <span>Last used</span>
+            </div>
+            <ul>
+              {accounts.map((a) => (
+                <li
+                  key={`${a.domain}|${a.email}`}
+                  className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_auto_auto] items-center gap-4 border-b border-border px-4 py-3 text-sm last:border-b-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => api.reports.openUrl(a.url)}
+                    className="flex min-w-0 items-center gap-2 text-left text-accent hover:underline"
+                    title={a.url}
+                  >
+                    <ExternalLink size={16} className="shrink-0" />
+                    <span className="truncate">{a.domain}</span>
+                  </button>
+                  <span className="truncate text-muted">{a.email}</span>
+                  <span className="whitespace-nowrap text-muted" title={`First created / accessed: ${new Date(a.createdAt).toLocaleString()}`}>
+                    {ACCOUNT_STATUS[a.status]}
+                  </span>
+                  <span className="whitespace-nowrap text-muted">{new Date(a.lastUsedAt).toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      ) : folder === 'reports' ? (
         reports === null ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : reports.length === 0 ? (

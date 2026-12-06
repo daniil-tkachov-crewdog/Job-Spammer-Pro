@@ -301,6 +301,38 @@ export interface EmailConnectorInfo {
   messages: EmailMessage[]
 }
 
+/** "Create an account" step settings sent to the UI. The password never leaves the main process. */
+export interface CreateAccountSettings {
+  enabled: boolean
+  hasPassword: boolean
+  /** How long to wait for the verification email, in seconds. */
+  codeWaitSec: number
+}
+
+/** "Create an account" settings sent by the UI. `password` empty = keep the saved one. */
+export interface CreateAccountInput {
+  enabled: boolean
+  password: string
+  codeWaitSec: number
+}
+
+/** What the app last did with an account on a website. */
+export type SiteAccountStatus = 'created' | 'password_reset' | 'logged_in'
+
+/** One website account created or used by "Create an account" (Account → Storage → Accounts). */
+export interface SiteAccount {
+  /** Website domain, e.g. careers.company.com (one entry per domain). */
+  domain: string
+  /** Page where the account step happened. */
+  url: string
+  email: string
+  status: SiteAccountStatus
+  /** Epoch ms when the app first created or accessed it. */
+  createdAt: number
+  /** Epoch ms of the last account step. */
+  lastUsedAt: number
+}
+
 /** The API exposed to the UI by the preload bridge as `window.api`. */
 /** One website in the Database tab, with the links scraped from its career page. */
 export interface DbEntry {
@@ -388,6 +420,8 @@ export interface Api {
     loadJobSource(): Promise<JobSource>
     saveJobSource(source: JobSource): Promise<void>
     onJobSource(cb: (source: JobSource) => void): () => void
+    loadCreateAccount(): Promise<CreateAccountSettings>
+    saveCreateAccount(input: CreateAccountInput): Promise<CreateAccountSettings>
     /** Opens the OS folder picker; resolves to the chosen path or null if cancelled. */
     pickFolder(): Promise<string | null>
   }
@@ -422,6 +456,11 @@ export interface Api {
     sync(): Promise<EmailConnectorInfo>
     disconnect(): Promise<EmailConnectorInfo>
     onStatus(cb: (info: EmailConnectorInfo) => void): () => void
+  }
+  accounts: {
+    /** Website accounts created or used by "Create an account", newest first. */
+    list(): Promise<SiteAccount[]>
+    onChange(cb: (accounts: SiteAccount[]) => void): () => void
   }
   database: {
     state(): Promise<DbState>

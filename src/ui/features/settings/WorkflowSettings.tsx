@@ -3,7 +3,7 @@
 // "Where to look" is one choice (companies, recruitment agencies or job boards); agencies change step 2 of the Search Flow.
 // Job Search Process = Database Search shows the Database flow (job boards are searched only this way).
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Settings } from 'lucide-react'
+import { ArrowLeft, Check, Settings, UserPlus, type LucideIcon } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
 import Button from '../../components/Button'
 import Modal from '../../components/Modal'
@@ -11,6 +11,7 @@ import EntryDataSettings from './EntryDataSettings'
 import PdfCvSettings from './PdfCvSettings'
 import CandidateDataSettings from './CandidateDataSettings'
 import FormFieldsSettings from './FormFieldsSettings'
+import CreateAccountSettings from './CreateAccountSettings'
 import FilterSettings from './FilterSettings'
 import TextSettingEditor from './TextSettingEditor'
 import { api, useJobSource } from '../../hooks/useApi'
@@ -23,6 +24,7 @@ const WEB_SEARCH_STEP = 'Run web search query'
 const CANDIDATE_DATA_STEP = "Get candidate's data"
 const CUSTOMISE_CV_STEP = 'Customise the CV'
 const FILL_FORMS_STEP = 'Fill up the forms'
+const CREATE_ACCOUNT_STEP = 'Create an account'
 const PDF_CV_STEP ='Generate PDF customised CV and prepare it for the application process'
 
 const AGENCY_SOURCES_STEP = 'Identify recruitment agencies'
@@ -66,6 +68,7 @@ const CV_STEPS = [
 
 const APPLY_STEPS = [
   'Click the Apply button',
+  CREATE_ACCOUNT_STEP,
   FILL_FORMS_STEP,
   'Upload CV file',
   'Finish application process'
@@ -92,6 +95,9 @@ function SubBlock({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** Steps with their own icon next to the name. */
+const STEP_ICONS: Record<string, LucideIcon> = { [CREATE_ACCOUNT_STEP]: UserPlus }
+
 function StepList({ steps, onOpenSettings }: { steps: string[]; onOpenSettings: (step: string) => void }) {
   return (
     <ol className="flex flex-col gap-2">
@@ -100,7 +106,13 @@ function StepList({ steps, onOpenSettings }: { steps: string[]; onOpenSettings: 
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border text-xs text-muted">
             {i + 1}
           </span>
-          <span className="flex-1 pt-0.5">{s}</span>
+          <span className="flex flex-1 items-center gap-2 pt-0.5">
+            {STEP_ICONS[s] && (() => {
+              const Icon = STEP_ICONS[s]
+              return <Icon size={16} className="shrink-0 text-accent" />
+            })()}
+            {s}
+          </span>
           <button
             type="button"
             onClick={() => onOpenSettings(s)}
@@ -124,6 +136,8 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
         <EntryDataSettings onSaved={onClose} />
       ) : step === CANDIDATE_DATA_STEP ? (
         <CandidateDataSettings onSaved={onClose} />
+      ) : step === CREATE_ACCOUNT_STEP ? (
+        <CreateAccountSettings onSaved={onClose} />
       ) : step === FILL_FORMS_STEP ? (
         <FormFieldsSettings onSaved={onClose} />
       ) : step === CUSTOMISE_CV_STEP ? (
