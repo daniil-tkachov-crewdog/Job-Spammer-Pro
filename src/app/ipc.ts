@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { CandidateDataSettings, CVProfile, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { CandidateDataSettings, CVProfile, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -27,6 +27,7 @@ export function registerIpc(win: BrowserWindow): void {
   cvLibrary.onRemoved((id) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryRemoved, id))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
   emailConnector.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.emailStatusChanged, i))
+  workflowSettings.onJobSourceChange((s) => !win.isDestroyed() && win.webContents.send(IPC.jobSourceChanged, s))
   reportStore.onNew((r) => !win.isDestroyed() && win.webContents.send(IPC.reportsNew, r))
 
   if (registered) return
@@ -67,6 +68,8 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.pdfCvSave, (_e, s: PdfCvSettings) => workflowSettings.savePdfCv(s))
   ipcMain.handle(IPC.filterLoad, () => workflowSettings.loadFilter())
   ipcMain.handle(IPC.filterSave, (_e, s: FilterStepSettings) => workflowSettings.saveFilter(s))
+  ipcMain.handle(IPC.jobSourceLoad, () => workflowSettings.loadJobSource())
+  ipcMain.handle(IPC.jobSourceSave, (_e, s: JobSource) => workflowSettings.saveJobSource(s))
   ipcMain.handle(IPC.pickFolder, async (e) => {
     const parent = BrowserWindow.fromWebContents(e.sender)
     const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }

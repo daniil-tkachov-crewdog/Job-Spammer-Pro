@@ -1,9 +1,9 @@
 // Workflow settings screen: shows the 3 workflow phases (Job Search, CV Generation, Application)
 // with their settings and step-by-step flow. Each step has a settings icon that opens its settings pop-up.
+// "Where to look" is one choice (companies or recruitment agencies); agencies change step 2 of the Search Flow.
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Settings } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
-import MultiSelect from '../../components/MultiSelect'
 import Button from '../../components/Button'
 import Modal from '../../components/Modal'
 import EntryDataSettings from './EntryDataSettings'
@@ -12,7 +12,7 @@ import CandidateDataSettings from './CandidateDataSettings'
 import FormFieldsSettings from './FormFieldsSettings'
 import FilterSettings from './FilterSettings'
 import TextSettingEditor from './TextSettingEditor'
-import { api } from '../../hooks/useApi'
+import { api, useJobSource } from '../../hooks/useApi'
 import { JOB_SOURCE_OPTIONS, SEARCH_PROCESS_OPTIONS } from '../../../shared/options'
 import type { JobSource, SearchProcess } from '../../../shared/types'
 
@@ -24,9 +24,11 @@ const CUSTOMISE_CV_STEP = 'Customise the CV'
 const FILL_FORMS_STEP = 'Fill up the forms'
 const PDF_CV_STEP ='Generate PDF customised CV and prepare it for the application process'
 
-const SEARCH_STEPS = [
+const AGENCY_SOURCES_STEP = 'Identify recruitment agencies'
+
+const searchSteps = (sourcesStep: string) => [
   ENTRY_DATA_STEP,
-  JOB_SOURCES_STEP,
+  sourcesStep,
   WEB_SEARCH_STEP,
   'Analyse the search results and identify advertised job adverts',
   'Save the job advert pages found and proved relevant'
@@ -35,11 +37,12 @@ const SEARCH_STEPS = [
 /** Steps of the "Scripted" Job Search Process (Dashboard choice). */
 const SCRIPTED_ENTRY_DATA_STEP = 'Get Entry Data'
 const SCRIPTED_JOB_SOURCES_STEP = 'Identify job sources (AI)'
+const SCRIPTED_AGENCY_SOURCES_STEP = 'Identify recruitment agencies (AI)'
 const SCRIPTED_FILTER_STEP = 'Filter out potential job adverts'
 const SCRIPTED_VERIFY_STEP = 'Verify them (AI)'
-const SCRIPTED_SEARCH_STEPS = [
+const scriptedSearchSteps = (sourcesStep: string) => [
   SCRIPTED_ENTRY_DATA_STEP,
-  SCRIPTED_JOB_SOURCES_STEP,
+  sourcesStep,
   SCRIPTED_FILTER_STEP,
   SCRIPTED_VERIFY_STEP,
   'Save the job advert pages'
@@ -142,6 +145,14 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
           rows={12}
           onSaved={onClose}
         />
+      ) : step === AGENCY_SOURCES_STEP || step === SCRIPTED_AGENCY_SOURCES_STEP ? (
+        <TextSettingEditor
+          setting="agencySourcesPrompt"
+          label="AI prompt"
+          hint="Prompt the AI uses to pick the recruitment agencies to search (their own websites only). {X} placeholders are filled from the Dashboard; {COMPANY_COUNT} is the number of agencies."
+          rows={12}
+          onSaved={onClose}
+        />
       ) : step === JOB_SOURCES_STEP || step === SCRIPTED_JOB_SOURCES_STEP ? (
         <TextSettingEditor
           setting="jobSourcesPrompt"
@@ -158,7 +169,7 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
 }
 
 export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
-  const [sources, setSources] = useState<JobSource[]>(['companies'])
+  const [source, setSource] = useJobSource()
   const [cvEnabled, setCvEnabled] = useState(true)
   const [openStep, setOpenStep] = useState<string | null>(null)
   // Job Search Process is chosen on the Dashboard; shown here read-only (old saved data = AI-based).
@@ -183,14 +194,20 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
         <Block index={1} title="Job Search">
           <SubBlock title="Settings">
             <div className="flex flex-col gap-4">
-              <MultiSelect
-                label="Where to look"
-                optional={false}
-                options={JOB_SOURCE_OPTIONS}
-                value={sources}
-                onChange={setSources}
-                placeholder="Select sources"
-              />
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm text-muted">Where to look</span>
+                <select
+                  value={source}
+                  onChange={(e) => setSource(e.target.value as JobSource)}
+                  className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+                >
+                  {JOB_SOURCE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value} disabled={o.disabled}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <TextSettingEditor setting="searchQuery" label="Google search query" rows={4} code />
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm text-muted">Job Search Process</span>
@@ -202,7 +219,14 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
             </div>
           </SubBlock>
           <SubBlock title="Search Flow">
-            <StepList steps={searchProcess === 'scripted' ? SCRIPTED_SEARCH_STEPS : SEARCH_STEPS} onOpenSettings={setOpenStep} />
+            <StepList
+              steps={
+                searchProcess === 'scripted'
+                  ? scriptedSearchSteps(source === 'agencies' ? SCRIPTED_AGENCY_SOURCES_STEP : SCRIPTED_JOB_SOURCES_STEP)
+                  : searchSteps(source === 'agencies' ? AGENCY_SOURCES_STEP : JOB_SOURCES_STEP)
+              }
+              onOpenSettings={setOpenStep}
+            />
           </SubBlock>
         </Block>
 

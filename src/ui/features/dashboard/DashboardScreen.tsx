@@ -8,9 +8,9 @@ import ChipInput from '../../components/ChipInput'
 import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
 import WorkflowReport from './WorkflowReport'
-import { JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
+import { JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS, jobSourceWords } from '../../../shared/options'
 import type { SearchCriteria, SearchProcess } from '../../../shared/types'
-import { api, useWorkflowStatus } from '../../hooks/useApi'
+import { api, useJobSource, useWorkflowStatus } from '../../hooks/useApi'
 
 const EMPTY: SearchCriteria = {
   jobTitle: '',
@@ -46,6 +46,9 @@ export default function DashboardScreen() {
 
   // A job title added while the workflow runs joins the running queue.
   const status = useWorkflowStatus()
+  // Settings → Workflow → "Where to look": agencies mode renames the company fields.
+  const [jobSource] = useJobSource()
+  const w = jobSourceWords(jobSource)
   const setJobTitles = (titles: string[]) => {
     if (status !== 'idle') titles.filter((t) => !criteria.jobTitles.includes(t)).forEach((t) => void api.workflow.enqueue(t))
     set('jobTitles', titles)
@@ -64,10 +67,15 @@ export default function DashboardScreen() {
           <TextField label="Location" required value={criteria.location} onChange={(v) => set('location', v)} placeholder="e.g. London, UK" />
         </div>
 
-        <ChipInput label="Company name" values={criteria.companies} onChange={(v) => set('companies', v)} placeholder="e.g. Google" />
+        <ChipInput
+          label={`${w.One} name`}
+          values={criteria.companies}
+          onChange={(v) => set('companies', v)}
+          placeholder={jobSource === 'agencies' ? 'e.g. Hays' : 'e.g. Google'}
+        />
 
         <div className="grid grid-cols-2 gap-4">
-          <CompanyCountField value={criteria.companyCount} onChange={(v) => set('companyCount', v)} />
+          <CompanyCountField value={criteria.companyCount} onChange={(v) => set('companyCount', v)} one={w.one} many={w.many} />
           <TextField label="Business sector" value={criteria.sector} onChange={(v) => set('sector', v)} placeholder="e.g. Hospitality, Engineering, Oil and Gas" />
         </div>
 

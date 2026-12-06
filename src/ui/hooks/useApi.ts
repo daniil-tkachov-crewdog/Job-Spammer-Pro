@@ -1,6 +1,6 @@
 // React hooks over `window.api`: live workflow status and live log list. UI components use these, not IPC.
 import { useEffect, useState } from 'react'
-import type { AiConnectorInfo, EmailConnectorInfo, LogEntry, WorkflowStatus } from '../../shared/types'
+import type { AiConnectorInfo, EmailConnectorInfo, JobSource, LogEntry, WorkflowStatus } from '../../shared/types'
 
 export const api = window.api
 
@@ -11,6 +11,16 @@ export function useWorkflowStatus(): WorkflowStatus {
     return api.workflow.onStatus(setStatus)
   }, [])
   return status
+}
+
+/** Live "Where to look" setting (Settings → Workflow): companies or agencies. */
+export function useJobSource(): [JobSource, (source: JobSource) => void] {
+  const [source, setSource] = useState<JobSource>('companies')
+  useEffect(() => {
+    api.workflowSettings.loadJobSource().then(setSource)
+    return api.workflowSettings.onJobSource(setSource)
+  }, [])
+  return [source, (s) => void api.workflowSettings.saveJobSource(s)]
 }
 
 /** Older entries go in front of the current ones, skipping any already there. */

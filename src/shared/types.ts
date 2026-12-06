@@ -5,6 +5,7 @@ export type JobType = 'full-time' | 'part-time' | 'remote' | 'on-site' | 'hybrid
 
 export type Seniority = 'trainee' | 'entry' | 'junior' | 'mid' | 'senior' | 'lead'
 
+/** Where the Job Search stage looks (Settings → Workflow → "Where to look"), one at a time. */
 export type JobSource = 'companies' | 'job-boards' | 'agencies'
 
 /** What the user wants to search for (Dashboard form). */
@@ -32,7 +33,7 @@ export type SearchProcess = 'scripted' | 'ai'
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess' | 'jobTitles'>
 
 /** Editable text settings of workflow steps. */
-export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt' | 'applyFormPrompt'
+export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'agencySourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt' | 'applyFormPrompt'
 
 /** Settings for the "Get the entry data" step: true = the field is used in the search. */
 export type EntryDataSettings = Record<EntryField, boolean>
@@ -350,6 +351,9 @@ export interface Api {
     savePdfCv(settings: PdfCvSettings): Promise<void>
     loadFilter(): Promise<FilterStepSettings>
     saveFilter(settings: FilterStepSettings): Promise<void>
+    loadJobSource(): Promise<JobSource>
+    saveJobSource(source: JobSource): Promise<void>
+    onJobSource(cb: (source: JobSource) => void): () => void
     /** Opens the OS folder picker; resolves to the chosen path or null if cancelled. */
     pickFolder(): Promise<string | null>
   }

@@ -29,6 +29,39 @@ Rules:
 Return only JSON, no other text, no citations:
 {"companies": [{"name": "Company", "domain": "company.com", "careersUrl": "https://company.com/careers"}]}`
 
+/** "Identify recruitment agencies" (Where to look = Recruitment agencies). Same JSON shape as the companies prompt. */
+export const AGENCY_SOURCES_PROMPT_TEMPLATE = `List {COMPANY_COUNT} real recruitment / staffing agencies in {LOCATION} that recruit "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
+Business sector they recruit for: {SECTOR}.
+Prefer agencies that advertise vacancies for this kind of role on their own website now.
+For each agency give its main website domain and the direct URL of its own jobs / vacancies page.
+Rules:
+- Only recruitment or staffing agencies. No direct employers.
+- No job boards, job aggregators, LinkedIn or other social or job-listing sites — only agencies' own websites.
+- No "Confidential" or unnamed agencies.
+- "domain" is the agency's own real website domain (plain ASCII, e.g. agency.com).
+- "careersUrl" must be on the agency's own domain only (e.g. agency.com/jobs or jobs.agency.com).
+  Never use any other website or search result URLs.
+  If you cannot find the agency's own jobs page, use "".
+- No duplicate agencies.
+Return only JSON, no other text, no citations:
+{"companies": [{"name": "Agency", "domain": "agency.com", "careersUrl": "https://agency.com/jobs"}]}`
+
+/**
+ * "Identify recruitment agencies" when the Dashboard "Agency name" field has agencies: find those agencies' own websites.
+ * {COMPANIES} — the names, comma-separated.
+ */
+export const GIVEN_AGENCIES_PROMPT_TEMPLATE = `Find the official websites of these recruitment / staffing agencies: {COMPANIES}.
+Location (to tell apart agencies with the same name): {LOCATION}. Business sector: {SECTOR}.
+For each agency give its main website domain and the direct URL of its own jobs / vacancies page.
+Rules:
+- Only these agencies, one entry each, using the name as given. Skip an agency only if you cannot find its website.
+- "domain" is the agency's own real website domain (plain ASCII, e.g. agency.com).
+- "careersUrl" must be on the agency's own domain only (e.g. agency.com/jobs or jobs.agency.com).
+  Never use job boards, job aggregators, LinkedIn, any other website or search result URLs.
+  If you cannot find the agency's own jobs page, use "".
+Return only JSON, no other text, no citations:
+{"companies": [{"name": "Agency", "domain": "agency.com", "careersUrl": "https://agency.com/jobs"}]}`
+
 /** Earlier default prompts. A saved prompt equal to one of these is upgraded to the current default. */
 export const LEGACY_JOB_SOURCES_PROMPTS = [
   `List {COMPANY_COUNT} real companies in {LOCATION} that hire "{JOB_TITLE}" for {SENIORITY} level, {JOB_TYPE} roles.
