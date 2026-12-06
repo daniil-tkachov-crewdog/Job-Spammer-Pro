@@ -247,6 +247,9 @@ Rules:
 - Fill every required field and every field you can answer truthfully from the data above. Leave optional fields empty if the data has no answer.
 - Never invent contact details, dates, qualifications or employers. For a question the data does not answer,
   pick the most neutral option ("Prefer not to say" / "I do not wish to answer") if there is one; otherwise leave it.
+- Opinion, personality, motivation, preference or scenario questions ("Which trait do you align with?", "What motivates you?",
+  "What would you do?"): these have no right or wrong answer. Read the question and its options and pick the answer that best
+  fits the candidate and the job. Always answer them, especially when required. Free-text versions: write a short, positive answer.
 - Personal / diversity questions: answer only from the personal information above; if a field is missing, choose "Prefer not to say" if offered.
 - "How did you hear about us?" (or similar) when required: pick a random option from the ones offered (if it is a text field, write a plausible answer).
 - Yes/No eligibility questions (right to work, sponsorship, notice period, salary): answer only if the data clearly says; otherwise leave them and set status "needs_user".
