@@ -59,6 +59,7 @@ export async function verifyJobAdverts(
   checkpoint: () => Promise<boolean>
 ): Promise<VerifyResult[]> {
   const template = await workflowSettings.loadText('verifyJobsPrompt')
+  const opts = await workflowSettings.loadAiOptions('verifyJobsPrompt')
   const results: VerifyResult[] = []
 
   for (const { company, candidates } of filtered) {
@@ -71,7 +72,7 @@ export async function verifyJobAdverts(
     const prompt = fillTemplate(template, { ...values, COMPANY_NAME: company.name, COMPANY_DOMAIN: company.domain, PAGES: pages })
     const task = logStore.task('ai', `AI task: verify ${candidates.length} pages — ${company.name}`, prompt)
     try {
-      const res = await aiClient.ask(prompt, signal, JOBS_FORMAT)
+      const res = await aiClient.ask(prompt, signal, JOBS_FORMAT, { model: opts.model || undefined, webSearch: opts.webSearch ?? undefined })
       task.end('done')
       logStore.add('ai', `AI output (${res.model}${res.webSearch ? ', web search on' : ''}): ${company.name}`, res.output)
       const jobs = parseJobs(res.output, new Set(candidates.map((c) => c.url)))

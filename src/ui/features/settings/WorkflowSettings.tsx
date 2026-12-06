@@ -140,6 +140,7 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
       ) : step === SCRIPTED_VERIFY_STEP ? (
         <TextSettingEditor
           setting="verifyJobsPrompt"
+          aiOptions
           label="AI prompt: verify job adverts"
           hint="Sent once per company with only the pages the filter kept, as {PAGES} (URL, page title, short text). {COMPANY_NAME} and the Dashboard {X} values are filled in too."
           rows={12}
