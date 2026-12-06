@@ -170,7 +170,8 @@ export async function identifyJobSources(values: EntryValues, signal: AbortSigna
   const task = logStore.task('ai', given ? `AI task: Find the websites of ${values.COMPANIES}` : `AI task: ${stepName}`, prompt)
   let output: string
   try {
-    const res = await aiClient.ask(prompt, signal, COMPANIES_FORMAT)
+    const opts = agencies ? await workflowSettings.loadAiOptions('agencySourcesPrompt') : null
+    const res = await aiClient.ask(prompt, signal, COMPANIES_FORMAT, { model: opts?.model || undefined, webSearch: opts?.webSearch ?? undefined })
     output = res.output
     task.end('done')
     logStore.add('ai', `AI output (${res.model}${res.webSearch ? ', web search on' : ''})`, output)

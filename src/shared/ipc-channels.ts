@@ -11,6 +11,8 @@ export const IPC = {
   workflowStatusChanged: 'workflow:status-changed', // main → UI event
   logsList: 'logs:list',
   logsDetails: 'logs:details',
+  aiOptionsLoad: 'workflow-settings:ai-options-load',
+  aiOptionsSave: 'workflow-settings:ai-options-save',
   logsNew: 'logs:new', // main → UI event
   logsUpdate: 'logs:update', // main → UI event
   cvLoad: 'cv:load',

@@ -6,7 +6,7 @@
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
 // "Where to look" (Job Search settings): direct companies or recruitment agencies, one at a time.
 // "Filter out potential job adverts" (Scripted search): URL limit, AI check, page reading, AI keep decision.
-import type { CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
+import type { AiModelSettings, CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
 import {
   AGENCY_SOURCES_PROMPT_TEMPLATE,
@@ -75,6 +75,17 @@ export const workflowSettings = {
   async saveText(k: WorkflowTextSetting, value: string): Promise<void> {
     await localStore.write(TEXT[k].key, value)
     logStore.add('system', `Workflow settings saved: ${TEXT[k].label}`, value)
+  },
+
+  /** Model + web search for a prompt-only step (defaults: the AI connector's values). */
+  async loadAiOptions(k: WorkflowTextSetting): Promise<AiModelSettings> {
+    return { model: '', webSearch: null, ...(await localStore.read<Partial<AiModelSettings>>(`${TEXT[k].key}-ai`)) }
+  },
+
+  async saveAiOptions(k: WorkflowTextSetting, options: AiModelSettings): Promise<void> {
+    await localStore.write(`${TEXT[k].key}-ai`, options)
+    const search = options.webSearch === null ? 'AI connectors default' : options.webSearch ? 'on' : 'off'
+    logStore.add('system', `Workflow settings saved: ${TEXT[k].label} model`, `Model: ${options.model || 'AI connectors default'}; web search: ${search}`)
   },
 
   async loadJobSource(): Promise<JobSource> {

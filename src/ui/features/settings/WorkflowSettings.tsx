@@ -148,6 +148,7 @@ function StepSettingsModal({ step, onClose }: { step: string; onClose: () => voi
       ) : step === AGENCY_SOURCES_STEP || step === SCRIPTED_AGENCY_SOURCES_STEP ? (
         <TextSettingEditor
           setting="agencySourcesPrompt"
+          aiOptions
           label="AI prompt"
           hint="Prompt the AI uses to pick the recruitment agencies to search (their own websites only). {X} placeholders are filled from the Dashboard; {COMPANY_COUNT} is the number of agencies."
           rows={12}

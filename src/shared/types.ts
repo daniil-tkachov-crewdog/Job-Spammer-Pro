@@ -192,6 +192,12 @@ export interface AiCallSettings {
   webSearch: boolean
 }
 
+/** Model + web search of a prompt-only step. model '' / webSearch null = the AI connector's saved value. */
+export interface AiModelSettings {
+  model: string
+  webSearch: boolean | null
+}
+
 /** Settings of the Scripted search step "Filter out potential job adverts" (one block per inner step). */
 export interface FilterStepSettings {
   /** 1. Collect URLs: max URLs collected per company. */
@@ -347,6 +353,8 @@ export interface Api {
     saveFormFields(settings: FormFieldsSettings): Promise<void>
     loadText(key: WorkflowTextSetting): Promise<string>
     saveText(key: WorkflowTextSetting, value: string): Promise<void>
+    loadAiOptions(key: WorkflowTextSetting): Promise<AiModelSettings>
+    saveAiOptions(key: WorkflowTextSetting, options: AiModelSettings): Promise<void>
     loadPdfCv(): Promise<PdfCvSettings>
     savePdfCv(settings: PdfCvSettings): Promise<void>
     loadFilter(): Promise<FilterStepSettings>
