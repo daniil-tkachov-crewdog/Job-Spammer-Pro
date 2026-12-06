@@ -45,6 +45,7 @@ export const CANDIDATE_FIELD_OPTIONS: { value: CandidateField; label: string }[]
   { value: 'name', label: 'Name' },
   { value: 'phone', label: 'Phone number' },
   { value: 'email', label: 'Email' },
+  { value: 'linkedin', label: 'LinkedIn profile' },
   { value: 'location', label: 'Location' },
   { value: 'nationality', label: 'Nationality' },
   { value: 'jobTitle', label: 'Experience: Job title' },
@@ -70,6 +71,7 @@ export const EMAIL_PROVIDERS: { value: EmailProvider; label: string; host: strin
 
 /** Account → Personal Information fields shown in the "Fill up the forms" step settings. */
 export const FORM_FIELD_OPTIONS: { value: FormField; label: string }[] = [
+  { value: 'linkedin', label: 'LinkedIn profile' },
   { value: 'gender', label: 'Gender' },
   { value: 'genderSameAsBirth', label: 'Is your gender the same as assigned at birth?' },
   { value: 'pronouns', label: 'Pronouns' },

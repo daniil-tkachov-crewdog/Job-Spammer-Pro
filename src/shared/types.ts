@@ -39,6 +39,7 @@ export type CandidateField =
   | 'name'
   | 'phone'
   | 'email'
+  | 'linkedin'
   | 'location'
   | 'nationality'
   | 'jobTitle'
@@ -125,6 +126,8 @@ export interface WorkflowReport {
 
 /** Answers to personal / diversity questions in application forms (Account → Personal Information). */
 export interface PersonalInfo {
+  /** LinkedIn profile URL. */
+  linkedin: string
   gender: string
   genderSameAsBirth: string
   pronouns: string
@@ -201,6 +204,8 @@ export interface CVProfile {
   name: string
   phone: string
   email: string
+  /** LinkedIn profile URL. */
+  linkedin: string
   location: string
   nationality: string
   /** Work experience blocks; the first one is the latest company. */

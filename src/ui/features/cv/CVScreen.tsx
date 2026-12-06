@@ -10,7 +10,7 @@ import ScreenHeader from '../../components/ScreenHeader'
 import { api } from '../../hooks/useApi'
 import type { CVExperience, CVProfile } from '../../../shared/types'
 
-type TextKey = 'name' | 'phone' | 'email' | 'location' | 'nationality' | 'education' | 'certificates' | 'languages'
+type TextKey = 'name' | 'phone' | 'email' | 'linkedin' | 'location' | 'nationality' | 'education' | 'certificates' | 'languages'
 
 const EMPTY_EXPERIENCE: CVExperience = {
   jobTitle: '',
@@ -26,6 +26,7 @@ const EMPTY: CVProfile = {
   name: '',
   phone: '',
   email: '',
+  linkedin: '',
   location: '',
   nationality: '',
   experience: [EMPTY_EXPERIENCE],
@@ -98,6 +99,7 @@ export default function CVScreen() {
           <TextField label="Name" required value={profile.name} onChange={set('name')} error={errors.name} />
           <TextField label="Phone number" required value={profile.phone} onChange={set('phone')} error={errors.phone} type="tel" />
           <TextField label="Email" value={profile.email} onChange={set('email')} type="email" />
+          <TextField label="LinkedIn profile" value={profile.linkedin} onChange={set('linkedin')} placeholder="https://www.linkedin.com/in/your-name" />
           <TextField label="Location" value={profile.location} onChange={set('location')} />
           <TextField label="Nationality" value={profile.nationality} onChange={set('nationality')} />
         </div>

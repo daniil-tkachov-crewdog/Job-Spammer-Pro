@@ -9,6 +9,7 @@ import { api } from '../../hooks/useApi'
 import type { PersonalInfo } from '../../../shared/types'
 
 const FIELDS: { key: keyof PersonalInfo; label: string; placeholder?: string }[] = [
+  { key: 'linkedin', label: 'LinkedIn profile', placeholder: 'https://www.linkedin.com/in/your-name' },
   { key: 'gender', label: 'Gender' },
   { key: 'genderSameAsBirth', label: 'Is your gender the same as assigned at birth?', placeholder: 'Yes / No / Prefer not to say' },
   { key: 'pronouns', label: 'Pronouns', placeholder: 'e.g. he/him, she/her, they/them' },

@@ -21,7 +21,7 @@ export async function getCandidateData(forCv = false): Promise<CandidateData> {
   const [profile, use] = await Promise.all([cvStore.load(), workflowSettings.loadCandidateData()])
   if (!profile) return { json: '{}', careerChangeMode: false }
   const out: Record<string, unknown> = {}
-  for (const k of ['name', 'phone', 'email', 'location', 'nationality', 'education', 'certificates', 'languages'] as const) {
+  for (const k of ['name', 'phone', 'email', 'linkedin', 'location', 'nationality', 'education', 'certificates', 'languages'] as const) {
     if (use[k] && profile[k]?.trim()) out[k] = profile[k].trim()
   }
   const expKeys = CANDIDATE_FIELD_OPTIONS.map((o) => o.value).filter((k) => (EXP_KEYS as readonly string[]).includes(k) && use[k])
