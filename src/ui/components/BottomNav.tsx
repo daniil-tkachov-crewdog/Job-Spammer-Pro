@@ -1,13 +1,14 @@
 // Horizontal bottom navigation bar with an icon + label per screen.
-import { FileText, Globe, LayoutDashboard, ScrollText, Settings, User, type LucideIcon } from 'lucide-react'
+import { Database, FileText, Globe, LayoutDashboard, ScrollText, Settings, User, type LucideIcon } from 'lucide-react'
 
-export type ScreenId = 'dashboard' | 'logs' | 'browser' | 'cv' | 'account' | 'settings'
+export type ScreenId = 'dashboard' | 'logs' | 'browser' | 'cv' | 'database' | 'account' | 'settings'
 
 const ITEMS: { id: ScreenId; label: string; icon: LucideIcon }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'logs', label: 'Logs', icon: ScrollText },
   { id: 'browser', label: 'Browser', icon: Globe },
   { id: 'cv', label: 'CV', icon: FileText },
+  { id: 'database', label: 'Database', icon: Database },
   { id: 'account', label: 'Account', icon: User },
   { id: 'settings', label: 'Settings', icon: Settings }
 ]

@@ -7,6 +7,7 @@ import DashboardScreen from './features/dashboard/DashboardScreen'
 import LogsScreen from './features/logs/LogsScreen'
 import BrowserScreen from './features/browser/BrowserScreen'
 import CVScreen from './features/cv/CVScreen'
+import DatabaseScreen from './features/database/DatabaseScreen'
 import AccountScreen from './features/account/AccountScreen'
 import SettingsScreen from './features/settings/SettingsScreen'
 import LoadingScreen from './features/loading/LoadingScreen'
@@ -18,6 +19,7 @@ const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   logs: LogsScreen,
   browser: BrowserScreen,
   cv: CVScreen,
+  database: DatabaseScreen,
   account: AccountScreen,
   settings: SettingsScreen
 }

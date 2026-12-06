@@ -54,5 +54,11 @@ export const IPC = {
   emailSave: 'email:save',
   emailSync: 'email:sync',
   emailDisconnect: 'email:disconnect',
-  emailStatusChanged: 'email:status-changed' // main → UI event
+  emailStatusChanged: 'email:status-changed', // main → UI event
+  dbState: 'database:state',
+  dbAdd: 'database:add',
+  dbRemove: 'database:remove',
+  dbFreeze: 'database:freeze',
+  dbSync: 'database:sync',
+  dbChanged: 'database:changed' // main → UI event
 } as const

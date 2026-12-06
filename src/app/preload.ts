@@ -1,7 +1,7 @@
 // Preload bridge: exposes a small, safe `window.api` to the UI. The UI never touches Electron directly.
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiConnectorInfo, Api, EmailConnectorInfo, CvFile, JobSource, LogEntry, WorkflowReport, WorkflowStatus } from '../shared/types'
+import type { AiConnectorInfo, Api, DbState, EmailConnectorInfo, CvFile, JobSource, LogEntry, WorkflowReport, WorkflowStatus } from '../shared/types'
 
 function subscribe<T>(channel: string, cb: (data: T) => void): () => void {
   const listener = (_e: unknown, data: T) => cb(data)
@@ -84,6 +84,14 @@ const api: Api = {
     sync: () => ipcRenderer.invoke(IPC.emailSync),
     disconnect: () => ipcRenderer.invoke(IPC.emailDisconnect),
     onStatus: (cb) => subscribe<EmailConnectorInfo>(IPC.emailStatusChanged, cb)
+  },
+  database: {
+    state: () => ipcRenderer.invoke(IPC.dbState),
+    add: (entries) => ipcRenderer.invoke(IPC.dbAdd, entries),
+    remove: (ids) => ipcRenderer.invoke(IPC.dbRemove, ids),
+    setFrozen: (ids, frozen) => ipcRenderer.invoke(IPC.dbFreeze, ids, frozen),
+    sync: () => ipcRenderer.invoke(IPC.dbSync),
+    onChange: (cb) => subscribe<DbState>(IPC.dbChanged, cb)
   }
 }
 
