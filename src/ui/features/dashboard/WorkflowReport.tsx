@@ -1,6 +1,7 @@
 // Report of the latest workflow run, shown under the Dashboard form. Appears when a run finishes (or is stopped)
 // and is loaded again from storage on the next app start. Table: Company | Home page | Job advert (with result + reason),
 // plus run time, basic stats and the errors / "action required" entries of the run.
+// ReportView is reused by Account → Storage → Reports.
 import { useEffect, useState } from 'react'
 import type { ReportJobStatus, ReportOutcome, WorkflowReport as Report } from '../../../shared/types'
 import { api } from '../../hooks/useApi'
@@ -54,6 +55,11 @@ function Stat({ label, value, cls = '' }: { label: string; value: string | numbe
   )
 }
 
+export function OutcomeBadge({ outcome }: { outcome: ReportOutcome }) {
+  const o = OUTCOME[outcome]
+  return <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${o.cls}`}>{o.label}</span>
+}
+
 export default function WorkflowReport() {
   const [report, setReport] = useState<Report | null>(null)
 
@@ -63,14 +69,22 @@ export default function WorkflowReport() {
   }, [])
 
   if (!report) return null
+  return (
+    <div className="mt-8 rounded-xl border border-border bg-surface p-6">
+      <ReportView report={report} title="Last workflow report" />
+    </div>
+  )
+}
+
+/** The full report: header, stats, table, errors. Used on the Dashboard and in Account → Storage → Reports. */
+export function ReportView({ report, title }: { report: Report; title?: string }) {
   const { stats, criteria } = report
-  const outcome = OUTCOME[report.outcome]
 
   return (
-    <div className="mt-8 flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Last workflow report</h2>
+          {title && <h2 className="text-lg font-semibold">{title}</h2>}
           <p className="mt-1 text-sm text-muted">
             {criteria.jobTitle} · {criteria.location} · {criteria.searchProcess === 'scripted' ? 'Scripted' : 'AI-based'}
             {criteria.companies.length > 0 && ` · Companies: ${criteria.companies.join(', ')}`}
@@ -79,7 +93,7 @@ export default function WorkflowReport() {
             {time(report.startedAt)} → {time(report.finishedAt)} ({duration(report.finishedAt - report.startedAt)})
           </p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${outcome.cls}`}>{outcome.label}</span>
+        <OutcomeBadge outcome={report.outcome} />
       </div>
 
       <div className="grid grid-cols-4 gap-3">

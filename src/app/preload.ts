@@ -67,6 +67,7 @@ const api: Api = {
   },
   reports: {
     last: () => ipcRenderer.invoke(IPC.reportsLast),
+    list: () => ipcRenderer.invoke(IPC.reportsList),
     onNew: (cb) => subscribe<WorkflowReport>(IPC.reportsNew, cb),
     openUrl: (url) => ipcRenderer.invoke(IPC.openExternal, url)
   },

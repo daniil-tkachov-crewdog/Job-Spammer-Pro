@@ -40,6 +40,7 @@ export const IPC = {
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed', // main → UI event
   reportsLast: 'reports:last',
+  reportsList: 'reports:list',
   reportsNew: 'reports:new', // main → UI event
   openExternal: 'shell:open-external',
   emailGet: 'email:get',

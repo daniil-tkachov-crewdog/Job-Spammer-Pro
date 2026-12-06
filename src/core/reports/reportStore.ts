@@ -37,6 +37,22 @@ export const reportStore = {
     return saved
   },
 
+  /** Every report in <storage>/reports, newest first. Unreadable files are skipped. */
+  async list(): Promise<WorkflowReport[]> {
+    const dir = await reportStore.dir()
+    const names = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'))
+    const reports: WorkflowReport[] = []
+    for (const name of names) {
+      try {
+        const filePath = join(dir, name)
+        reports.push({ ...(JSON.parse(await fs.readFile(filePath, 'utf-8')) as WorkflowReport), filePath })
+      } catch {
+        /* skip a broken file */
+      }
+    }
+    return reports.sort((a, b) => b.finishedAt - a.finishedAt)
+  },
+
   /** The latest report, or null if there is none (or its file was deleted). */
   async last(): Promise<WorkflowReport | null> {
     const filePath = await localStore.read<string>(LAST_KEY)

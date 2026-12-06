@@ -349,6 +349,8 @@ export interface Api {
   reports: {
     /** The latest saved workflow report, or null. */
     last(): Promise<WorkflowReport | null>
+    /** All saved reports (Account → Storage → Reports), newest first. */
+    list(): Promise<WorkflowReport[]>
     /** Fires when a workflow run finishes and its report is saved. */
     onNew(cb: (report: WorkflowReport) => void): () => void
     /** Opens an http(s) link in the system browser. */

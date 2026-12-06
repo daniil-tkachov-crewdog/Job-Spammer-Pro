@@ -76,6 +76,7 @@ export function registerIpc(win: BrowserWindow): void {
     logStore.add('system', 'User clicked Done in the Browser tab')
   })
   ipcMain.handle(IPC.reportsLast, () => reportStore.last())
+  ipcMain.handle(IPC.reportsList, () => reportStore.list())
   ipcMain.handle(IPC.openExternal, async (_e, url: string) => {
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url)
   })
