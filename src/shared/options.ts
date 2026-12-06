@@ -3,7 +3,8 @@ import type { CandidateField, CvRetention, EmailProvider, EntryField, FormField,
 
 export const SEARCH_PROCESS_OPTIONS: { value: SearchProcess; label: string }[] = [
   { value: 'scripted', label: 'Scripted' },
-  { value: 'ai', label: 'AI-based' }
+  { value: 'ai', label: 'AI-based' },
+  { value: 'database', label: 'Database Search' }
 ]
 
 export const JOB_TYPE_OPTIONS: { value: JobType; label: string }[] = [
@@ -26,14 +27,22 @@ export const SENIORITY_OPTIONS: { value: Seniority; label: string }[] = [
 
 export const JOB_SOURCE_OPTIONS: { value: JobSource; label: string; disabled?: boolean }[] = [
   { value: 'companies', label: 'Direct companies' },
-  { value: 'job-boards', label: 'Job boards (coming soon)', disabled: true },
+  { value: 'job-boards', label: 'Job boards' },
   { value: 'agencies', label: 'Recruitment agencies' }
 ]
+
+/** Job boards are only searched through the Database (Job Search Process = Database Search). */
+export const jobSourceAllowed = (source: JobSource, process: SearchProcess): boolean => source !== 'job-boards' || process === 'database'
+
+export const searchProcessLabel = (process: SearchProcess | undefined): string =>
+  SEARCH_PROCESS_OPTIONS.find((o) => o.value === process)?.label ?? 'AI-based'
 
 /** Words used in UI labels and logs for the chosen job source ("Company name" / "Agency name", ...). */
 export function jobSourceWords(source: JobSource): { one: string; many: string; One: string; Many: string } {
   return source === 'agencies'
     ? { one: 'agency', many: 'agencies', One: 'Agency', Many: 'Agencies' }
+    : source === 'job-boards'
+    ? { one: 'job board', many: 'job boards', One: 'Job board', Many: 'Job boards' }
     : { one: 'company', many: 'companies', One: 'Company', Many: 'Companies' }
 }
 

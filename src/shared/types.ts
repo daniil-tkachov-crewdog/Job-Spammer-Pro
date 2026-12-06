@@ -27,7 +27,7 @@ export interface SearchCriteria {
 }
 
 /** Job Search stage branch chosen on the Dashboard. */
-export type SearchProcess = 'scripted' | 'ai'
+export type SearchProcess = 'scripted' | 'ai' | 'database'
 
 /** Dashboard fields the user can include in / exclude from the job search. */
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess' | 'jobTitles'>

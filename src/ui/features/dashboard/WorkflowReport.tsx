@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import type { ReportJobStatus, ReportOutcome, WorkflowReport as Report } from '../../../shared/types'
 import { api } from '../../hooks/useApi'
+import { searchProcessLabel } from '../../../shared/options'
 
 const OUTCOME: Record<ReportOutcome, { label: string; cls: string }> = {
   completed: { label: 'Completed', cls: 'bg-success/15 text-success' },
@@ -86,7 +87,7 @@ export function ReportView({ report, title }: { report: Report; title?: string }
         <div>
           {title && <h2 className="text-lg font-semibold">{title}</h2>}
           <p className="mt-1 text-sm text-muted">
-            {criteria.jobTitle} · {criteria.location} · {criteria.searchProcess === 'scripted' ? 'Scripted' : 'AI-based'}
+            {criteria.jobTitle} · {criteria.location} · {searchProcessLabel(criteria.searchProcess)}
             {criteria.companies.length > 0 && ` · Companies: ${criteria.companies.join(', ')}`}
           </p>
           <p className="mt-1 text-sm text-muted">

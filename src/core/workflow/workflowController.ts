@@ -6,13 +6,15 @@
 // Where to look (Settings → Workflow) = Recruitment agencies: step 2 is "Identify recruitment agencies" and the next
 // steps read the agencies' own websites; the rest of the workflow is the same.
 // - Scripted: steps/scriptedSearch.ts.
+// - Database Search: steps/databaseSearch.ts — the Database tab's stored links of the "Where to look" type, filtered by
+//   script and checked live in the Browser tab (no AI). Job boards are searched only this way.
 // The job adverts found are saved, then for each one: CV Generation stage (steps/cvGeneration.ts) and
 // Application stage (steps/apply.ts) with that CV.
 // Every step writes its progress to the logs.
 // When the run ends (finished, failed or stopped) a report is built and saved (core/reports), shown on the Dashboard.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { JobSource, SearchCriteria, WorkflowStatus } from '../../shared/types'
-import { JOB_SOURCE_OPTIONS, jobSourceWords } from '../../shared/options'
+import { JOB_SOURCE_OPTIONS, jobSourceAllowed, jobSourceWords, searchProcessLabel } from '../../shared/options'
 import { workflowSettings } from './workflowSettings'
 import { logStore, type LogTask } from '../logs/logStore'
 import { cvLibrary } from '../cv/cvLibrary'
@@ -24,6 +26,7 @@ import { dashboardStore } from './dashboardStore'
 import { describeValues, getEntryData, type EntryValues } from './steps/entryData'
 import { identifyJobSources } from './steps/jobSources'
 import { runScriptedSearch } from './steps/scriptedSearch'
+import { runDatabaseSearch } from './steps/databaseSearch'
 import { runWebSearch } from './steps/webSearch'
 
 const list = (items: string[]): string => (items.length ? items.join(', ') : '—')
@@ -40,7 +43,7 @@ function describe(c: SearchCriteria, source: JobSource): string {
     `Seniority: ${list(c.seniority)}`,
     `Business sector: ${c.sector?.trim() || '—'}`,
     `${w.Many} to find: ${c.companyCount}`,
-    `Job Search Process: ${c.searchProcess === 'scripted' ? 'Scripted' : 'AI-based'}`
+    `Job Search Process: ${searchProcessLabel(c.searchProcess)}`
   ].join('\n')
 }
 
@@ -155,16 +158,24 @@ async function run(criteria: SearchCriteria, signal: AbortSignal, rep: ReportBui
   try {
     if (!(await checkpoint(signal))) return
     const step1 = logStore.task('system', 'Step 1: Get the entry data')
-    const { values } = await getEntryData(criteria)
+    const { values, lists } = await getEntryData(criteria)
     step1.end()
     logStore.add('data', 'Entry data ready', describeValues(values))
 
     // Job Search stage splits here by the Dashboard "Job Search Process" choice (old saved data = AI-based).
-    const scripted = criteria.searchProcess === 'scripted'
-    logStore.add('system', `Job Search Process: ${scripted ? 'Scripted' : 'AI-based'} · Where to look: ${JOB_SOURCE_OPTIONS.find((o) => o.value === source)?.label}`)
-    const jobs = scripted
-      ? await runScriptedSearch(values, signal, () => checkpoint(signal), source)
-      : await runAiSearch(values, signal, source)
+    const process = criteria.searchProcess ?? 'ai'
+    const sourceLabel = JOB_SOURCE_OPTIONS.find((o) => o.value === source)?.label
+    logStore.add('system', `Job Search Process: ${searchProcessLabel(process)} · Where to look: ${sourceLabel}`)
+    if (!jobSourceAllowed(source, process)) {
+      logStore.add('error', `Workflow ended: ${sourceLabel} can only be searched with Database Search`)
+      return
+    }
+    const jobs =
+      process === 'database'
+        ? await runDatabaseSearch(lists, signal, () => checkpoint(signal), source)
+        : process === 'scripted'
+          ? await runScriptedSearch(values, signal, () => checkpoint(signal), source)
+          : await runAiSearch(values, signal, source)
     if (!jobs) return
     rep.jobs(jobs)
     summary = jobs.length ? await runApplications(jobs, signal, rep) : 'No job adverts found'
