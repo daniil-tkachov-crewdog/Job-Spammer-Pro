@@ -43,8 +43,13 @@ function scrape(ids: string[]): void {
       let links: string[] | null = null
       let error: string | undefined
       try {
-        links = await scrapeCareerPage(entry.careersUrl)
-        logStore.add('data', `Database: ${links.length} links found on ${entry.careersUrl}`)
+        const r = await scrapeCareerPage(entry.careersUrl, entry.domain)
+        links = r.links
+        logStore.add(
+          'data',
+          `Database: ${links.length} unique links found — ${entry.name}`,
+          `${entry.careersUrl}\n${r.pages} pages read (up to 3 levels deep), ${r.browserPages} in the browser, ${r.failedPages} failed`
+        )
       } catch (err) {
         error = err instanceof Error ? err.message : String(err)
         logStore.add('data', `Database: could not read ${entry.careersUrl} (${error})`)

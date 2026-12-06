@@ -70,7 +70,8 @@ const api: Api = {
   ai: {
     get: () => ipcRenderer.invoke(IPC.aiGet),
     save: (keyName, apiKey, model, webSearch) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey, model, webSearch),
-    onStatus: (cb) => subscribe<AiConnectorInfo>(IPC.aiStatusChanged, cb)
+    onStatus: (cb) => subscribe<AiConnectorInfo>(IPC.aiStatusChanged, cb),
+    suggestJobTitles: (titles) => ipcRenderer.invoke(IPC.aiSuggestTitles, titles)
   },
   reports: {
     last: () => ipcRenderer.invoke(IPC.reportsLast),

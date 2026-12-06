@@ -9,6 +9,7 @@ import ChipInput from '../../components/ChipInput'
 import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
 import WorkflowReport from './WorkflowReport'
+import JobTitleSuggestions from './JobTitleSuggestions'
 import { JOB_SOURCE_OPTIONS, JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS, jobSourceAllowed, jobSourceWords } from '../../../shared/options'
 import type { JobSource, SearchCriteria, SearchProcess } from '../../../shared/types'
 import { api, useJobSource, useWorkflowStatus } from '../../hooks/useApi'
@@ -66,7 +67,10 @@ export default function DashboardScreen() {
       <ScreenHeader title="Dashboard" subtitle="Tell the app what to look for, then press Start." />
 
       <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">
-        <ChipInput label="Job title" required values={criteria.jobTitles} onChange={setJobTitles} placeholder="e.g. Frontend Developer" />
+        <div className="flex flex-col gap-2">
+          <ChipInput label="Job title" required values={criteria.jobTitles} onChange={setJobTitles} placeholder="e.g. Frontend Developer" />
+          <JobTitleSuggestions titles={criteria.jobTitles} onAdd={(t) => setJobTitles([...criteria.jobTitles, t])} />
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <TextField label="Location" required value={criteria.location} onChange={(v) => set('location', v)} placeholder="e.g. London, UK" />

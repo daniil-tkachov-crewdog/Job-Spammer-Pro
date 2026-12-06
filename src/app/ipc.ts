@@ -15,6 +15,7 @@ import { workflowSettings } from '../core/workflow/workflowSettings'
 import { browserController } from '../core/browser/browserController'
 import { reportStore } from '../core/reports/reportStore'
 import { sourceDb } from '../core/database/sourceDb'
+import { suggestJobTitles } from '../core/ai/jobTitleSuggestions'
 
 let registered = false
 
@@ -97,6 +98,7 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
     aiSettings.save(name, key, model, webSearch)
   )
+  ipcMain.handle(IPC.aiSuggestTitles, (_e, titles: string[]) => suggestJobTitles(titles))
   ipcMain.handle(IPC.dbState, () => sourceDb.state())
   ipcMain.handle(IPC.dbAdd, (_e, entries: DbEntryInput[]) => sourceDb.add(entries))
   ipcMain.handle(IPC.dbRemove, (_e, ids: string[]) => sourceDb.remove(ids))

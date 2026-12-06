@@ -1,5 +1,8 @@
-// Gets every link on a career page: plain GET of the HTML first; if that fails or finds (almost) nothing
-// because the page is built by JavaScript, loads it in a hidden browser window and reads the rendered links.
+// Gets every link on a career page and up to 3 levels deeper: each page is read with a plain GET of the HTML first;
+// if that fails or finds (almost) nothing because the page is built by JavaScript, it is loaded in a hidden browser
+// window and the rendered links are read. Pages are followed only on the career page's host, the company domain
+// and other hosts the career page links to with a job-looking path (e.g. the company's job system); junk pages (terms, privacy…) are not
+// followed. All links are returned once (duplicates removed).
 import { BrowserWindow } from 'electron'
 
 const FETCH_TIMEOUT_MS = 20_000
@@ -63,8 +66,8 @@ async function viaBrowser(url: string): Promise<string[]> {
   }
 }
 
-/** All links found on the career page. Throws only if both methods fail. */
-export async function scrapeCareerPage(url: string): Promise<string[]> {
+/** Links found on one page (GET, browser if needed). Throws only if both methods fail. */
+async function pageLinks(url: string, allowBrowser: boolean): Promise<{ links: string[]; browser: boolean }> {
   let links: string[] = []
   let getError: unknown = null
   try {
@@ -72,12 +75,101 @@ export async function scrapeCareerPage(url: string): Promise<string[]> {
   } catch (err) {
     getError = err
   }
-  if (links.length >= MIN_LINKS) return links
+  if (links.length >= MIN_LINKS || !allowBrowser) {
+    if (!links.length && getError) throw getError
+    return { links, browser: false }
+  }
   try {
     const rendered = await viaBrowser(url)
-    return rendered.length >= links.length ? rendered : links
+    return rendered.length >= links.length ? { links: rendered, browser: true } : { links, browser: false }
   } catch (err) {
-    if (links.length) return links
+    if (links.length) return { links, browser: false }
     throw getError ?? err
   }
+}
+
+/** Levels followed below the career page. */
+const MAX_DEPTH = 3
+/** Safety caps per career page. */
+const MAX_PAGES = 300
+const MAX_BROWSER_PAGES = 30
+const CRAWL_CONCURRENCY = 6
+const JUNK_RE =
+  /(terms|privacy|cookie|legal|polic|accessibility|login|log-in|signin|sign-in|register|signup|sign-up|blog|news|press|investor|modern-slavery|contact|about)/i
+
+const JOB_PATH_RE = /(job|career|vacanc|position|opening|role|recruit|hiring|opportunit|apply)/i
+const SOCIAL_RE = /(^|\.)(facebook|instagram|twitter|x|youtube|tiktok|linkedin|pinterest|threads|reddit|medium|github)\.(com|net)$/i
+
+const hostOf = (url: string): string => new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+const onDomain = (host: string, domain: string): boolean => !!domain && (host === domain || host.endsWith(`.${domain}`))
+
+/** Removes the "#…" part, a trailing "/" and "www.", so the same page is kept once. */
+function dedupeKey(url: string): string {
+  const u = new URL(url)
+  u.hash = ''
+  u.hostname = u.hostname.toLowerCase().replace(/^www\./, '')
+  return u.toString().replace(/\/(\?|$)/, '$1')
+}
+
+export interface ScrapeResult {
+  links: string[]
+  pages: number
+  browserPages: number
+  failedPages: number
+}
+
+/** Every link on the career page and up to 3 levels deeper, without duplicates. Throws only if the career page itself fails. */
+export async function scrapeCareerPage(url: string, domain = ''): Promise<ScrapeResult> {
+  const found = new Map<string, string>() // dedupe key → URL
+  const visited = new Set<string>()
+  const add = (links: string[]): string[] => {
+    const fresh: string[] = []
+    for (const l of links) {
+      const k = dedupeKey(l)
+      if (found.has(k)) continue
+      found.set(k, l)
+      fresh.push(l)
+    }
+    return fresh
+  }
+
+  const company = domain.toLowerCase().replace(/^www\./, '')
+  const startHost = hostOf(url)
+  visited.add(dedupeKey(url))
+  const first = await pageLinks(url, true)
+  let browserPages = first.browser ? 1 : 0
+  let failedPages = 0
+  const top = add(first.links)
+  // Other hosts the career page links to with a job-looking path (the company's job system) may be followed too;
+  // social networks never.
+  const allowed = new Set([startHost, ...top.filter((l) => JOB_PATH_RE.test(new URL(l).pathname) && !SOCIAL_RE.test(hostOf(l))).map(hostOf)])
+  const followable = (l: string): boolean => {
+    const h = hostOf(l)
+    const u = new URL(l)
+    return (allowed.has(h) || onDomain(h, company) || onDomain(h, startHost)) && !JUNK_RE.test(u.pathname) && !visited.has(dedupeKey(l))
+  }
+
+  let frontier = top.filter(followable)
+  for (let depth = 1; depth <= MAX_DEPTH && frontier.length && visited.size < MAX_PAGES; depth++) {
+    const level = frontier.slice(0, MAX_PAGES - visited.size)
+    level.forEach((l) => visited.add(dedupeKey(l)))
+    const next: string[] = []
+    let i = 0
+    const worker = async (): Promise<void> => {
+      while (i < level.length) {
+        const page = level[i++]
+        try {
+          const r = await pageLinks(page, browserPages < MAX_BROWSER_PAGES)
+          if (r.browser) browserPages++
+          next.push(...add(r.links))
+        } catch {
+          failedPages++
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(CRAWL_CONCURRENCY, level.length) }, worker))
+    frontier = next.filter(followable)
+  }
+
+  return { links: [...found.values()], pages: visited.size, browserPages, failedPages }
 }

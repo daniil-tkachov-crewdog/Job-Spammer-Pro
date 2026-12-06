@@ -402,6 +402,8 @@ export interface Api {
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
     save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
+    /** Dashboard "Suggest job titles": 3–5 other names of the same job(s). Rejects with the error message. */
+    suggestJobTitles(titles: string[]): Promise<string[]>
   }
   reports: {
     /** The latest saved workflow report, or null. */

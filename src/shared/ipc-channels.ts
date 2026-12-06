@@ -46,6 +46,7 @@ export const IPC = {
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed', // main → UI event
+  aiSuggestTitles: 'ai:suggest-titles',
   reportsLast: 'reports:last',
   reportsList: 'reports:list',
   reportsNew: 'reports:new', // main → UI event
