@@ -73,6 +73,8 @@ export interface LogEntry {
   type: LogType
   message: string
   details?: string
+  /** UI copies only: `details` is a cut preview; the full text comes from `api.logs.details(id)`. */
+  detailsTruncated?: boolean
   startedAt?: number
   endedAt?: number
   outcome?: TaskOutcome
@@ -306,7 +308,10 @@ export interface Api {
     onStatus(cb: (status: WorkflowStatus) => void): () => void
   }
   logs: {
-    list(): Promise<LogEntry[]>
+    /** Latest page of entries (oldest first), or the page just before the entry id `before`. */
+    list(before?: string): Promise<{ entries: LogEntry[]; hasMore: boolean }>
+    /** Full details text of one entry. */
+    details(id: string): Promise<string>
     onNew(cb: (entry: LogEntry) => void): () => void
     /** A timed task entry changed (finished / details updated). */
     onUpdate(cb: (entry: LogEntry) => void): () => void

@@ -61,6 +61,30 @@ function Duration({ entry }: { entry: LogEntry }) {
   )
 }
 
+/** Details text; a cut preview gets "Show more", which loads the full text from disk. */
+function Details({ entry }: { entry: LogEntry }) {
+  const [full, setFull] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  if (!entry.details) return null
+  const toggle = async () => {
+    if (!open && full === null) setFull(await window.api.logs.details(entry.id))
+    setOpen(!open)
+  }
+  return (
+    <>
+      <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted">
+        {open && full !== null ? full : entry.details}
+        {entry.detailsTruncated && !open && '…'}
+      </p>
+      {entry.detailsTruncated && (
+        <button type="button" onClick={toggle} className="mt-1 text-xs text-accent hover:underline">
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </>
+  )
+}
+
 export default function LogItem({ entry }: { entry: LogEntry }) {
   const t = TYPE_STYLE[entry.type]
   const Icon = t.icon
@@ -83,7 +107,7 @@ export default function LogItem({ entry }: { entry: LogEntry }) {
           <Duration entry={entry} />
         </div>
         <p className="text-sm">{entry.message}</p>
-        {entry.details && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted">{entry.details}</p>}
+        <Details entry={entry} />
       </div>
     </li>
   )

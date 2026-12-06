@@ -20,8 +20,8 @@ let registered = false
 export function registerIpc(win: BrowserWindow): void {
   // Core → UI events
   workflowController.onStatusChange((s) => !win.isDestroyed() && win.webContents.send(IPC.workflowStatusChanged, s))
-  logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, e))
-  logStore.onUpdate((e) => !win.isDestroyed() && win.webContents.send(IPC.logsUpdate, e))
+  logStore.onNew((e) => !win.isDestroyed() && win.webContents.send(IPC.logsNew, logStore.summary(e)))
+  logStore.onUpdate((e) => !win.isDestroyed() && win.webContents.send(IPC.logsUpdate, logStore.summary(e)))
   browserController.onActionRequired((m) => !win.isDestroyed() && win.webContents.send(IPC.browserActionRequired, m))
   cvLibrary.onAdded((f) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryAdded, f))
   cvLibrary.onRemoved((id) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryRemoved, id))
@@ -39,7 +39,8 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.workflowStop, () => workflowController.stop())
   ipcMain.handle(IPC.workflowEnqueue, (_e, t: string) => workflowController.enqueue(t))
   ipcMain.handle(IPC.workflowGetStatus, () => workflowController.getStatus())
-  ipcMain.handle(IPC.logsList, () => logStore.list())
+  ipcMain.handle(IPC.logsList, (_e, before?: string) => logStore.page(before))
+  ipcMain.handle(IPC.logsDetails, (_e, id: string) => logStore.details(id))
   ipcMain.handle(IPC.cvLoad, () => cvStore.load())
   ipcMain.handle(IPC.cvSave, async (_e, p: CVProfile) => {
     await cvStore.save(p)

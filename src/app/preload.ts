@@ -20,7 +20,8 @@ const api: Api = {
     onStatus: (cb) => subscribe<WorkflowStatus>(IPC.workflowStatusChanged, cb)
   },
   logs: {
-    list: () => ipcRenderer.invoke(IPC.logsList),
+    list: (before) => ipcRenderer.invoke(IPC.logsList, before),
+    details: (id) => ipcRenderer.invoke(IPC.logsDetails, id),
     onNew: (cb) => subscribe<LogEntry>(IPC.logsNew, cb),
     onUpdate: (cb) => subscribe<LogEntry>(IPC.logsUpdate, cb)
   },

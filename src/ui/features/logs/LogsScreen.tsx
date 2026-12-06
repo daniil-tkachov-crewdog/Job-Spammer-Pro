@@ -12,7 +12,7 @@ const TOP_THRESHOLD_PX = 40
 const SHOW_TOP_BUTTON_PX = 400
 
 export default function LogsScreen() {
-  const logs = useLogs()
+  const { logs, hasMore, loadingMore, loadMore } = useLogs()
   const newestFirst = useMemo(() => [...logs].reverse(), [logs])
   const root = useRef<HTMLDivElement>(null)
   const atTop = useRef(true)
@@ -36,12 +36,22 @@ export default function LogsScreen() {
 
   return (
     <div ref={root} className="mx-auto max-w-4xl p-8">
-      <ScreenHeader title="Logs" subtitle="Step-by-step history of searches, matches and applications." right={<span className="text-sm text-muted">{logs.length} entries</span>} />
+      <ScreenHeader title="Logs" subtitle="Step-by-step history of searches, matches and applications." right={<span className="text-sm text-muted">{logs.length} entries loaded</span>} />
       <ol className="flex flex-col gap-2">
         {newestFirst.map((l) => (
           <LogItem key={l.id} entry={l} />
         ))}
       </ol>
+      {hasMore && (
+        <button
+          type="button"
+          onClick={loadMore}
+          disabled={loadingMore}
+          className="mt-4 flex h-11 w-full items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+        >
+          {loadingMore ? 'Loading…' : 'Load older logs'}
+        </button>
+      )}
       {showTop && (
         <button
           type="button"

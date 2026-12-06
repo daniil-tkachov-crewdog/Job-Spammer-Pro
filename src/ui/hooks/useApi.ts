@@ -13,18 +13,41 @@ export function useWorkflowStatus(): WorkflowStatus {
   return status
 }
 
-export function useLogs(): LogEntry[] {
+/** Older entries go in front of the current ones, skipping any already there. */
+const prepend = (older: LogEntry[], current: LogEntry[]): LogEntry[] => {
+  const ids = new Set(current.map((l) => l.id))
+  return [...older.filter((l) => !ids.has(l.id)), ...current]
+}
+
+/** Live log list (oldest first): the latest page, plus older pages loaded with `loadMore`. */
+export function useLogs(): { logs: LogEntry[]; hasMore: boolean; loadingMore: boolean; loadMore: () => void } {
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   useEffect(() => {
-    api.logs.list().then(setLogs)
-    const offNew = api.logs.onNew((e) => setLogs((prev) => [...prev, e]))
+    api.logs.list().then((p) => {
+      setLogs((prev) => prepend(p.entries, prev))
+      setHasMore(p.hasMore)
+    })
+    const offNew = api.logs.onNew((e) => setLogs((prev) => (prev.some((l) => l.id === e.id) ? prev : [...prev, e])))
     const offUpdate = api.logs.onUpdate((e) => setLogs((prev) => prev.map((l) => (l.id === e.id ? e : l))))
     return () => {
       offNew()
       offUpdate()
     }
   }, [])
-  return logs
+  const loadMore = () => {
+    if (loadingMore || !logs.length) return
+    setLoadingMore(true)
+    api.logs
+      .list(logs[0].id)
+      .then((p) => {
+        setLogs((prev) => prepend(p.entries, prev))
+        setHasMore(p.hasMore)
+      })
+      .finally(() => setLoadingMore(false))
+  }
+  return { logs, hasMore, loadingMore, loadMore }
 }
 
 export function useEmailConnector(): [EmailConnectorInfo | null, (info: EmailConnectorInfo) => void] {
