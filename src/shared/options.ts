@@ -27,8 +27,15 @@ export const SENIORITY_OPTIONS: { value: Seniority; label: string }[] = [
 export const JOB_SOURCE_OPTIONS: { value: JobSource; label: string; disabled?: boolean }[] = [
   { value: 'companies', label: 'Direct companies' },
   { value: 'job-boards', label: 'Job boards (coming soon)', disabled: true },
-  { value: 'agencies', label: 'Recruitment agencies (coming soon)', disabled: true }
+  { value: 'agencies', label: 'Recruitment agencies' }
 ]
+
+/** Words used in UI labels and logs for the chosen job source ("Company name" / "Agency name", ...). */
+export function jobSourceWords(source: JobSource): { one: string; many: string; One: string; Many: string } {
+  return source === 'agencies'
+    ? { one: 'agency', many: 'agencies', One: 'Agency', Many: 'Agencies' }
+    : { one: 'company', many: 'companies', One: 'Company', Many: 'Companies' }
+}
 
 /** Dashboard field labels, in the same order as on the Dashboard. */
 export const ENTRY_FIELD_OPTIONS: { value: EntryField; label: string }[] = [

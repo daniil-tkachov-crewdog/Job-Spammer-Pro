@@ -34,6 +34,9 @@ export const IPC = {
   pdfCvSave: 'workflow-settings:pdf-cv:save',
   filterLoad: 'workflow-settings:filter:load',
   filterSave: 'workflow-settings:filter:save',
+  jobSourceLoad: 'workflow-settings:job-source:load',
+  jobSourceSave: 'workflow-settings:job-source:save',
+  jobSourceChanged: 'workflow-settings:job-source:changed', // main → UI event
   pickFolder: 'dialog:pick-folder',
   browserActionRequired: 'browser:action-required', // main → UI event
   browserActionDone: 'browser:action-done',

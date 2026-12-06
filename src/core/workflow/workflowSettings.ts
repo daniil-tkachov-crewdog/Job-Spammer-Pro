@@ -4,10 +4,12 @@
 // "Fill up the forms": which Personal Information fields are used to fill application forms, and its AI prompt.
 // "Generate PDF customised CV": CV storage folder, ID in file name, how long CVs are kept.
 // Text settings: Google search query (Job Search settings) and the "Identify job sources" AI prompt.
+// "Where to look" (Job Search settings): direct companies or recruitment agencies, one at a time.
 // "Filter out potential job adverts" (Scripted search): URL limit, AI check, page reading, AI keep decision.
-import type { CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
+import type { CandidateDataSettings, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, WorkflowTextSetting } from '../../shared/types'
 import { SEARCH_QUERY_TEMPLATE } from '../../shared/searchQuery'
 import {
+  AGENCY_SOURCES_PROMPT_TEMPLATE,
   APPLY_FORM_PROMPT_TEMPLATE,
   CAREER_LINKS_PROMPT_TEMPLATE,
   CUSTOMISE_CV_PROMPT_TEMPLATE,
@@ -17,7 +19,7 @@ import {
   LEGACY_JOB_SOURCES_PROMPTS,
   VERIFY_JOBS_PROMPT_TEMPLATE
 } from '../../shared/prompts'
-import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS, FORM_FIELD_OPTIONS } from '../../shared/options'
+import { CANDIDATE_FIELD_OPTIONS, CV_RETENTION_OPTIONS, ENTRY_FIELD_OPTIONS, FORM_FIELD_OPTIONS, JOB_SOURCE_OPTIONS } from '../../shared/options'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
 
@@ -26,6 +28,11 @@ const PDF_CV_KEY = 'workflow-pdf-cv'
 const CANDIDATE_DATA_KEY = 'workflow-candidate-data'
 const FORM_FIELDS_KEY = 'workflow-form-fields'
 const FILTER_KEY = 'workflow-filter'
+const JOB_SOURCE_KEY = 'workflow-job-source'
+
+const jobSourceListeners = new Set<(source: JobSource) => void>()
+/** Sources that can be chosen now (job boards: coming soon). */
+const isUsable = (s: unknown): s is JobSource => JOB_SOURCE_OPTIONS.some((o) => o.value === s && !o.disabled)
 
 const DEFAULT_FILTER: FilterStepSettings = {
   maxUrls: 300,
@@ -49,6 +56,7 @@ const DEFAULT_ENTRY_DATA = Object.fromEntries(ENTRY_FIELD_OPTIONS.map((o) => [o.
 const TEXT: Record<WorkflowTextSetting, { key: string; label: string; default: string }> = {
   searchQuery: { key: 'workflow-search-query', label: 'Google search query', default: SEARCH_QUERY_TEMPLATE },
   jobSourcesPrompt: { key: 'workflow-job-sources-prompt', label: 'Identify job sources prompt', default: JOB_SOURCES_PROMPT_TEMPLATE },
+  agencySourcesPrompt: { key: 'workflow-agency-sources-prompt', label: 'Identify recruitment agencies prompt', default: AGENCY_SOURCES_PROMPT_TEMPLATE },
   jobLinksPrompt: { key: 'workflow-job-links-prompt', label: 'Run web search: pick job adverts prompt', default: JOB_LINKS_PROMPT_TEMPLATE },
   verifyJobsPrompt: { key: 'workflow-verify-jobs-prompt', label: 'Scripted search: verify job adverts prompt', default: VERIFY_JOBS_PROMPT_TEMPLATE },
   customiseCvPrompt: { key: 'workflow-customise-cv-prompt', label: 'Customise the CV prompt', default: CUSTOMISE_CV_PROMPT_TEMPLATE },
@@ -67,6 +75,23 @@ export const workflowSettings = {
   async saveText(k: WorkflowTextSetting, value: string): Promise<void> {
     await localStore.write(TEXT[k].key, value)
     logStore.add('system', `Workflow settings saved: ${TEXT[k].label}`, value)
+  },
+
+  async loadJobSource(): Promise<JobSource> {
+    const saved = await localStore.read<JobSource>(JOB_SOURCE_KEY)
+    return isUsable(saved) ? saved : 'companies'
+  },
+
+  async saveJobSource(source: JobSource): Promise<void> {
+    if (!isUsable(source)) return
+    await localStore.write(JOB_SOURCE_KEY, source)
+    logStore.add('system', 'Workflow settings saved: Where to look', JOB_SOURCE_OPTIONS.find((o) => o.value === source)?.label)
+    jobSourceListeners.forEach((l) => l(source))
+  },
+
+  onJobSourceChange(listener: (source: JobSource) => void): () => void {
+    jobSourceListeners.add(listener)
+    return () => jobSourceListeners.delete(listener)
   },
 
   async loadEntryData(): Promise<EntryDataSettings> {
