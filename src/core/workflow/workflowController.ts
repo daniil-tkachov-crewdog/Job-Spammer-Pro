@@ -1,4 +1,6 @@
 // Start / pause / resume / stop state machine for the job-search workflow, and the step runner.
+// Each Dashboard job title is queued and runs its own workflow (own logs + report), one after another;
+// titles added on the Dashboard while it runs join the queue. Stop also clears the queue.
 // Step 1 "Get the entry data", then the Job Search stage branches by the Dashboard "Job Search Process":
 // - AI-based: 2 "Identify job sources", 3 "Run web search query" (careers pages in the Browser tab + AI).
 // - Scripted: steps/scriptedSearch.ts.
@@ -25,7 +27,7 @@ const list = (items: string[]): string => (items.length ? items.join(', ') : 'â€
 /** Human-readable, one field per line. */
 function describe(c: SearchCriteria): string {
   return [
-    `Job title: ${c.jobTitle}`,
+    `Job titles: ${list(c.jobTitles)}`,
     `Location: ${c.location}`,
     `Companies: ${list(c.companies)}`,
     `Job type: ${list(c.jobTypes)}`,
@@ -43,6 +45,8 @@ let abort: AbortController | null = null
 let workflowTask: LogTask | null = null
 let report: ReportBuilder | null = null
 let resumeWaiter: (() => void) | null = null
+let queue: string[] = []
+let baseCriteria: SearchCriteria | null = null
 const listeners = new Set<Listener>()
 
 function setStatus(next: WorkflowStatus): WorkflowStatus {
@@ -161,9 +165,29 @@ async function run(criteria: SearchCriteria, signal: AbortSignal, rep: ReportBui
       void rep.finish(ok ? 'completed' : 'failed')
       if (report === rep) report = null
       abort = null
-      setStatus('idle')
+      startNext()
     }
   }
+}
+
+/** Starts the workflow for the next queued job title, or goes idle when the queue is empty. */
+function startNext(): void {
+  const jobTitle = queue.shift()
+  if (!jobTitle || !baseCriteria) {
+    queue = []
+    baseCriteria = null
+    setStatus('idle')
+    return
+  }
+  const criteria: SearchCriteria = { ...baseCriteria, jobTitle }
+  workflowTask = logStore.task(
+    'system',
+    `Workflow: "${jobTitle}" in ${criteria.location}`,
+    queue.length ? `Queued next: ${queue.join(', ')}` : undefined
+  )
+  abort = new AbortController()
+  report = startReport(criteria)
+  void run(criteria, abort.signal, report)
 }
 
 export const workflowController = {
@@ -171,14 +195,24 @@ export const workflowController = {
 
   start(criteria: SearchCriteria): WorkflowStatus {
     if (status !== 'idle') return status
+    // Old callers may send only jobTitle.
+    const titles = (criteria.jobTitles?.length ? criteria.jobTitles : [criteria.jobTitle]).map((t) => t?.trim()).filter(Boolean)
+    if (!titles.length) return status
+    criteria = { ...criteria, jobTitles: titles }
     void dashboardStore.save(criteria)
     logStore.add('data', 'Dashboard data saved', describe(criteria))
-    workflowTask = logStore.task('system', `Workflow: "${criteria.jobTitle}" in ${criteria.location}`)
-    abort = new AbortController()
-    report = startReport(criteria)
+    queue = [...titles]
+    baseCriteria = criteria
     setStatus('running')
-    void run(criteria, abort.signal, report)
+    startNext()
     return status
+  },
+
+  enqueue(jobTitle: string): void {
+    const t = jobTitle.trim()
+    if (status === 'idle' || !t || queue.some((q) => q.toLowerCase() === t.toLowerCase())) return
+    queue.push(t)
+    logStore.add('system', `Job title queued: "${t}"`, `Queue: ${queue.join(', ')}`)
   },
 
   pause(): WorkflowStatus {
@@ -197,6 +231,8 @@ export const workflowController = {
     if (status === 'idle') return status
     abort?.abort()
     abort = null
+    queue = []
+    baseCriteria = null
     logStore.endAll('stopped')
     workflowTask = null
     logStore.add('system', 'Workflow stopped')

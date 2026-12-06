@@ -37,6 +37,7 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.workflowPause, () => workflowController.pause())
   ipcMain.handle(IPC.workflowResume, () => workflowController.resume())
   ipcMain.handle(IPC.workflowStop, () => workflowController.stop())
+  ipcMain.handle(IPC.workflowEnqueue, (_e, t: string) => workflowController.enqueue(t))
   ipcMain.handle(IPC.workflowGetStatus, () => workflowController.getStatus())
   ipcMain.handle(IPC.logsList, () => logStore.list())
   ipcMain.handle(IPC.cvLoad, () => cvStore.load())
