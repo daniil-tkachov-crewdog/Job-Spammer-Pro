@@ -248,6 +248,7 @@ Rules:
 - Never invent contact details, dates, qualifications or employers. For a question the data does not answer,
   pick the most neutral option ("Prefer not to say" / "I do not wish to answer") if there is one; otherwise leave it.
 - Personal / diversity questions: answer only from the personal information above; if a field is missing, choose "Prefer not to say" if offered.
+- "How did you hear about us?" (or similar) when required: pick a random option from the ones offered (if it is a text field, write a plausible answer).
 - Yes/No eligibility questions (right to work, sponsorship, notice period, salary): answer only if the data clearly says; otherwise leave them and set status "needs_user".
 - Upload the CV into the CV/resume upload field with "upload_cv". Do not upload it into cover letter or other fields.
 - Accept required privacy / terms checkboxes.

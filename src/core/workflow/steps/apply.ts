@@ -31,8 +31,10 @@ export type ApplyResult = 'submitted' | 'needs_user' | 'cannot_apply' | 'failed'
 
 /** Most form pages the AI may go through for one application. */
 const MAX_PAGES = 20
-/** Same page (same fields and values) seen this many times in a row = stuck. */
+/** Same page (same fields and values) seen this many times, in a row or in a loop = stuck. */
 const MAX_SAME_PAGE = 3
+/** The same action on the same field failing this many times = the form cannot be filled. */
+const MAX_SAME_ACTION_FAILURES = 3
 const MAX_AI_FAILURES = 2
 const MAX_USER_WAITS = 3
 const LOAD_TIMEOUT_MS = 120_000
@@ -461,8 +463,8 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     ])
     logStore.add('data', `Application data ready${who}`, `Candidate data:\n${candidate}\n\nPersonal information:\n${personal}`)
     const history: string[] = []
-    let lastSignature = ''
-    let samePage = 0
+    const pageSeen = new Map<string, number>()
+    const actionFailures = new Map<string, number>()
     let aiFailures = 0
     let userWaits = 0
 
@@ -481,10 +483,10 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       read.end('done', { details: `${snap.url}\n${snap.fields.length} fields and buttons read` })
       logStore.add('data', `Page ${pageNo}: ${snap.fields.length} fields${who}`, `${snap.page}\n\n${snap.fields.map(fieldLine).join('\n') || 'No fields'}`)
 
-      samePage = snap.signature === lastSignature ? samePage + 1 : 1
-      lastSignature = snap.signature
-      if (samePage >= MAX_SAME_PAGE) {
-        logStore.add('error', `Application stuck on the same page${who}`, `The page did not change after ${MAX_SAME_PAGE} tries\n${snap.url}`)
+      const seen = (pageSeen.get(snap.signature) ?? 0) + 1
+      pageSeen.set(snap.signature, seen)
+      if (seen >= MAX_SAME_PAGE) {
+        logStore.add('error', `Application stuck on the same page${who}`, `The same page came back ${seen} times\n${snap.url}`)
         return finish('failed', 'Stuck on the same page')
       }
 
@@ -555,6 +557,14 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
           if (signal.aborted) return finish('stopped')
           logStore.add('error', `Action failed: ${a.type} ${a.id}${who}`, msg(err))
           done.push(`FAILED ${a.type} ${a.id}: ${msg(err)}`)
+          const label = snap.fields.find((f) => f.id === a.id)?.label || a.id
+          const key = `${a.type} | ${label}`
+          const fails = (actionFailures.get(key) ?? 0) + 1
+          actionFailures.set(key, fails)
+          if (fails >= MAX_SAME_ACTION_FAILURES) {
+            logStore.add('error', `Application cannot go through${who}`, `"${a.type}" on "${label}" failed ${fails} times: ${msg(err)}\n${snap.url}`)
+            return finish('failed', `Cannot ${a.type} "${label}": ${msg(err)}`)
+          }
         }
       }
       history.push(`page ${pageNo}: ${done.join('; ')}`)
