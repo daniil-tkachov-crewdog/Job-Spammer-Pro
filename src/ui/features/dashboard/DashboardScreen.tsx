@@ -1,19 +1,20 @@
-// Dashboard screen: search criteria form (job title, location, companies, job type, seniority, job search process) + workflow controls
+// Dashboard screen: search criteria form (job titles — each runs its own workflow, one after another — location, companies, job type, seniority, job search process) + workflow controls
 // + the report of the latest workflow run.
 import { useEffect, useRef, useState } from 'react'
 import TextField from '../../components/TextField'
 import MultiSelect from '../../components/MultiSelect'
 import ScreenHeader from '../../components/ScreenHeader'
-import CompanyInput from './CompanyInput'
+import ChipInput from '../../components/ChipInput'
 import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
 import WorkflowReport from './WorkflowReport'
 import { JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
 import type { SearchCriteria, SearchProcess } from '../../../shared/types'
-import { api } from '../../hooks/useApi'
+import { api, useWorkflowStatus } from '../../hooks/useApi'
 
 const EMPTY: SearchCriteria = {
   jobTitle: '',
+  jobTitles: [],
   location: '',
   companies: [],
   jobTypes: [],
@@ -32,7 +33,8 @@ export default function DashboardScreen() {
   const loaded = useRef(false)
   useEffect(() => {
     api.dashboard.load().then((saved) => {
-      if (saved) setCriteria({ ...EMPTY, ...saved })
+      // Old saved data has a single jobTitle only.
+      if (saved) setCriteria({ ...EMPTY, ...saved, jobTitles: saved.jobTitles ?? (saved.jobTitle?.trim() ? [saved.jobTitle.trim()] : []) })
       loaded.current = true
     })
   }, [])
@@ -42,19 +44,27 @@ export default function DashboardScreen() {
     return () => clearTimeout(t)
   }, [criteria])
 
-  const isValid = criteria.jobTitle.trim() !== '' && criteria.location.trim() !== '' && criteria.companyCount >= 1
+  // A job title added while the workflow runs joins the running queue.
+  const status = useWorkflowStatus()
+  const setJobTitles = (titles: string[]) => {
+    if (status !== 'idle') titles.filter((t) => !criteria.jobTitles.includes(t)).forEach((t) => void api.workflow.enqueue(t))
+    set('jobTitles', titles)
+  }
+
+  const isValid = criteria.jobTitles.length > 0 && criteria.location.trim() !== '' && criteria.companyCount >= 1
 
   return (
     <div className="mx-auto max-w-3xl p-8">
       <ScreenHeader title="Dashboard" subtitle="Tell the app what to look for, then press Start." />
 
       <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">
+        <ChipInput label="Job title" required values={criteria.jobTitles} onChange={setJobTitles} placeholder="e.g. Frontend Developer" />
+
         <div className="grid grid-cols-2 gap-4">
-          <TextField label="Job title" required value={criteria.jobTitle} onChange={(v) => set('jobTitle', v)} placeholder="e.g. Frontend Developer" />
           <TextField label="Location" required value={criteria.location} onChange={(v) => set('location', v)} placeholder="e.g. London, UK" />
         </div>
 
-        <CompanyInput companies={criteria.companies} onChange={(v) => set('companies', v)} />
+        <ChipInput label="Company name" values={criteria.companies} onChange={(v) => set('companies', v)} placeholder="e.g. Google" />
 
         <div className="grid grid-cols-2 gap-4">
           <CompanyCountField value={criteria.companyCount} onChange={(v) => set('companyCount', v)} />

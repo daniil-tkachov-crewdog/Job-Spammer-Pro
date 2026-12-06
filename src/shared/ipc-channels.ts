@@ -6,6 +6,7 @@ export const IPC = {
   workflowPause: 'workflow:pause',
   workflowResume: 'workflow:resume',
   workflowStop: 'workflow:stop',
+  workflowEnqueue: 'workflow:enqueue',
   workflowGetStatus: 'workflow:get-status',
   workflowStatusChanged: 'workflow:status-changed', // main → UI event
   logsList: 'logs:list',

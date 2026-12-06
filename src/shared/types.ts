@@ -9,7 +9,10 @@ export type JobSource = 'companies' | 'job-boards' | 'agencies'
 
 /** What the user wants to search for (Dashboard form). */
 export interface SearchCriteria {
+  /** Job title of the current workflow run (one of jobTitles). */
   jobTitle: string
+  /** Job titles queued on the Dashboard: each one runs its own workflow, one after another. */
+  jobTitles: string[]
   location: string
   companies: string[]
   jobTypes: JobType[]
@@ -26,7 +29,7 @@ export interface SearchCriteria {
 export type SearchProcess = 'scripted' | 'ai'
 
 /** Dashboard fields the user can include in / exclude from the job search. */
-export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess'>
+export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess' | 'jobTitles'>
 
 /** Editable text settings of workflow steps. */
 export type WorkflowTextSetting = 'searchQuery' | 'jobSourcesPrompt' | 'jobLinksPrompt' | 'verifyJobsPrompt' | 'customiseCvPrompt' | 'applyFormPrompt'
@@ -292,7 +295,10 @@ export interface EmailConnectorInfo {
 /** The API exposed to the UI by the preload bridge as `window.api`. */
 export interface Api {
   workflow: {
+    /** Runs one workflow per job title in criteria.jobTitles, one after another. */
     start(criteria: SearchCriteria): Promise<WorkflowStatus>
+    /** Adds a job title to the queue of the running workflow. */
+    enqueue(jobTitle: string): Promise<void>
     pause(): Promise<WorkflowStatus>
     resume(): Promise<WorkflowStatus>
     stop(): Promise<WorkflowStatus>

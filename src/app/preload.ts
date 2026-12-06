@@ -15,6 +15,7 @@ const api: Api = {
     pause: () => ipcRenderer.invoke(IPC.workflowPause),
     resume: () => ipcRenderer.invoke(IPC.workflowResume),
     stop: () => ipcRenderer.invoke(IPC.workflowStop),
+    enqueue: (jobTitle) => ipcRenderer.invoke(IPC.workflowEnqueue, jobTitle),
     getStatus: () => ipcRenderer.invoke(IPC.workflowGetStatus),
     onStatus: (cb) => subscribe<WorkflowStatus>(IPC.workflowStatusChanged, cb)
   },
