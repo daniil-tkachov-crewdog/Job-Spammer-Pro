@@ -1,4 +1,5 @@
-// Dashboard screen: search criteria form (job title, location, companies, job type, seniority, job search process) + workflow controls.
+// Dashboard screen: search criteria form (job title, location, companies, job type, seniority, job search process) + workflow controls
+// + the report of the latest workflow run.
 import { useEffect, useRef, useState } from 'react'
 import TextField from '../../components/TextField'
 import MultiSelect from '../../components/MultiSelect'
@@ -6,6 +7,7 @@ import ScreenHeader from '../../components/ScreenHeader'
 import CompanyInput from './CompanyInput'
 import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
+import WorkflowReport from './WorkflowReport'
 import { JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS } from '../../../shared/options'
 import type { SearchCriteria, SearchProcess } from '../../../shared/types'
 import { api } from '../../hooks/useApi'
@@ -83,6 +85,8 @@ export default function DashboardScreen() {
       </div>
 
       <WorkflowControls criteria={criteria} canStart={isValid} />
+
+      <WorkflowReport />
     </div>
   )
 }

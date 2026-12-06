@@ -5,10 +5,12 @@
 // The job adverts found are saved, then for each one: CV Generation stage (steps/cvGeneration.ts) and
 // Application stage (steps/apply.ts) with that CV.
 // Every step writes its progress to the logs.
+// When the run ends (finished, failed or stopped) a report is built and saved (core/reports), shown on the Dashboard.
 // Pause takes effect between steps; Stop also cancels a running AI request.
 import type { SearchCriteria, WorkflowStatus } from '../../shared/types'
 import { logStore, type LogTask } from '../logs/logStore'
 import { cvLibrary } from '../cv/cvLibrary'
+import { startReport, type ReportBuilder } from '../reports/reportBuilder'
 import { jobStore, type JobAdvert } from '../jobs/jobStore'
 import { applyToJob, type ApplyResult } from './steps/apply'
 import { generateCv } from './steps/cvGeneration'
@@ -39,6 +41,7 @@ type Listener = (status: WorkflowStatus) => void
 let status: WorkflowStatus = 'idle'
 let abort: AbortController | null = null
 let workflowTask: LogTask | null = null
+let report: ReportBuilder | null = null
 let resumeWaiter: (() => void) | null = null
 const listeners = new Set<Listener>()
 
@@ -98,7 +101,7 @@ async function runAiSearch(values: EntryValues, signal: AbortSignal): Promise<Jo
 }
 
 /** CV Generation + Application stages, one job advert at a time. Returns a summary, or null if stopped. */
-async function runApplications(jobs: JobAdvert[], signal: AbortSignal): Promise<string | null> {
+async function runApplications(jobs: JobAdvert[], signal: AbortSignal, rep: ReportBuilder): Promise<string | null> {
   await cvLibrary.purgeExpired().catch(() => undefined)
   const counts: Partial<Record<ApplyResult | 'no CV', number>> = {}
   for (const [i, job] of jobs.entries()) {
@@ -108,10 +111,15 @@ async function runApplications(jobs: JobAdvert[], signal: AbortSignal): Promise<
     if (signal.aborted) return null
     if (!cvPath) {
       counts['no CV'] = (counts['no CV'] ?? 0) + 1
+      rep.result(job.url, 'no-cv')
       logStore.add('error', `Application skipped: no CV — ${job.company}`, job.url)
       continue
     }
-    const result = await applyToJob({ url: job.url, label: job.company, cvPath }, signal, () => checkpoint(signal))
+    const result = await applyToJob(
+      { url: job.url, label: job.company, cvPath, onFinish: (r, note) => rep.result(job.url, r, note) },
+      signal,
+      () => checkpoint(signal)
+    )
     if (result === 'stopped' || signal.aborted) return null
     counts[result] = (counts[result] ?? 0) + 1
     if (result === 'submitted') await cvLibrary.removeAfterApplication(cvPath).catch(() => undefined)
@@ -124,7 +132,7 @@ async function runApplications(jobs: JobAdvert[], signal: AbortSignal): Promise<
   )
 }
 
-async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void> {
+async function run(criteria: SearchCriteria, signal: AbortSignal, rep: ReportBuilder): Promise<void> {
   let ok = false
   let summary: string | null = null
   try {
@@ -139,7 +147,8 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
     logStore.add('system', `Job Search Process: ${scripted ? 'Scripted' : 'AI-based'}`)
     const jobs = scripted ? await runScriptedSearch(values, signal, () => checkpoint(signal)) : await runAiSearch(values, signal)
     if (!jobs) return
-    summary = jobs.length ? await runApplications(jobs, signal) : 'No job adverts found'
+    rep.jobs(jobs)
+    summary = jobs.length ? await runApplications(jobs, signal, rep) : 'No job adverts found'
     ok = summary !== null
   } catch (err) {
     if (!signal.aborted) logStore.add('error', 'Workflow error', err instanceof Error ? err.message : String(err))
@@ -149,6 +158,8 @@ async function run(criteria: SearchCriteria, signal: AbortSignal): Promise<void>
       logStore.endAll('failed')
       if (ok) workflowTask?.end('done', { details: summary ?? undefined })
       workflowTask = null
+      void rep.finish(ok ? 'completed' : 'failed')
+      if (report === rep) report = null
       abort = null
       setStatus('idle')
     }
@@ -164,8 +175,9 @@ export const workflowController = {
     logStore.add('data', 'Dashboard data saved', describe(criteria))
     workflowTask = logStore.task('system', `Workflow: "${criteria.jobTitle}" in ${criteria.location}`)
     abort = new AbortController()
+    report = startReport(criteria)
     setStatus('running')
-    void run(criteria, abort.signal)
+    void run(criteria, abort.signal, report)
     return status
   },
 
@@ -188,6 +200,8 @@ export const workflowController = {
     logStore.endAll('stopped')
     workflowTask = null
     logStore.add('system', 'Workflow stopped')
+    void report?.finish('stopped')
+    report = null
     return setStatus('idle')
   },
 

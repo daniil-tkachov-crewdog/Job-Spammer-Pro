@@ -73,6 +73,56 @@ export interface LogEntry {
   outcome?: TaskOutcome
 }
 
+/** How a workflow run ended (Dashboard report). */
+export type ReportOutcome = 'completed' | 'stopped' | 'failed'
+
+/** Result of one row in the Dashboard report. "no-jobs" = a company where no job advert was found. */
+export type ReportJobStatus = 'submitted' | 'unsuccessful' | 'action-required' | 'not-processed' | 'no-jobs'
+
+export interface ReportJob {
+  company: string
+  /** Company home page, e.g. https://company.com ('' if unknown). */
+  homePage: string
+  /** Job advert URL ('' for "no-jobs" rows). */
+  url: string
+  /** Job title / location from the page, '' if unknown. */
+  title: string
+  status: ReportJobStatus
+  /** Why it was not successful (or a short note). */
+  reason: string
+}
+
+/** An error or "action required" log entry written during the run. */
+export interface ReportIssue {
+  time: number
+  type: 'error' | 'action-required'
+  message: string
+  details?: string
+}
+
+/** Summary of one workflow run, shown under the Dashboard and saved to <storage>/reports. */
+export interface WorkflowReport {
+  id: string
+  startedAt: number
+  finishedAt: number
+  outcome: ReportOutcome
+  criteria: { jobTitle: string; location: string; companies: string[]; searchProcess: SearchProcess }
+  stats: {
+    companies: number
+    companiesWithJobs: number
+    jobAdverts: number
+    submitted: number
+    unsuccessful: number
+    actionRequired: number
+    notProcessed: number
+    errors: number
+  }
+  jobs: ReportJob[]
+  issues: ReportIssue[]
+  /** Where the report file was saved ('' if saving failed). */
+  filePath: string
+}
+
 /** Answers to personal / diversity questions in application forms (Account → Personal Information). */
 export interface PersonalInfo {
   gender: string
@@ -295,6 +345,14 @@ export interface Api {
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
     save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
+  }
+  reports: {
+    /** The latest saved workflow report, or null. */
+    last(): Promise<WorkflowReport | null>
+    /** Fires when a workflow run finishes and its report is saved. */
+    onNew(cb: (report: WorkflowReport) => void): () => void
+    /** Opens an http(s) link in the system browser. */
+    openUrl(url: string): Promise<void>
   }
   email: {
     get(): Promise<EmailConnectorInfo>

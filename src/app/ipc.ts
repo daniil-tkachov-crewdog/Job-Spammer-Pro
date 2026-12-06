@@ -1,6 +1,6 @@
 // Connects IPC channels to core handlers, and forwards core events (status, new logs) to the UI.
 // This is the only place where the Electron layer talks to src/core.
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '../shared/ipc-channels'
 import type { CandidateDataSettings, CVProfile, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
@@ -13,6 +13,7 @@ import { aiSettings } from '../core/ai/aiSettings'
 import { emailConnector } from '../core/email/emailConnector'
 import { workflowSettings } from '../core/workflow/workflowSettings'
 import { browserController } from '../core/browser/browserController'
+import { reportStore } from '../core/reports/reportStore'
 
 let registered = false
 
@@ -26,6 +27,7 @@ export function registerIpc(win: BrowserWindow): void {
   cvLibrary.onRemoved((id) => !win.isDestroyed() && win.webContents.send(IPC.cvLibraryRemoved, id))
   aiSettings.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.aiStatusChanged, i))
   emailConnector.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.emailStatusChanged, i))
+  reportStore.onNew((r) => !win.isDestroyed() && win.webContents.send(IPC.reportsNew, r))
 
   if (registered) return
   registered = true
@@ -72,6 +74,10 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.browserActionDone, () => {
     browserController.confirmUserAction()
     logStore.add('system', 'User clicked Done in the Browser tab')
+  })
+  ipcMain.handle(IPC.reportsLast, () => reportStore.last())
+  ipcMain.handle(IPC.openExternal, async (_e, url: string) => {
+    if (/^https?:\/\//i.test(url)) await shell.openExternal(url)
   })
   ipcMain.handle(IPC.emailGet, () => emailConnector.get())
   ipcMain.handle(IPC.emailSave, (_e, input: EmailConnectorInput) => emailConnector.save(input))

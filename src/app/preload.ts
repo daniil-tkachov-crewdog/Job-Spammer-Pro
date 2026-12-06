@@ -1,7 +1,7 @@
 // Preload bridge: exposes a small, safe `window.api` to the UI. The UI never touches Electron directly.
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiConnectorInfo, Api, EmailConnectorInfo, CvFile, LogEntry, WorkflowStatus } from '../shared/types'
+import type { AiConnectorInfo, Api, EmailConnectorInfo, CvFile, LogEntry, WorkflowReport, WorkflowStatus } from '../shared/types'
 
 function subscribe<T>(channel: string, cb: (data: T) => void): () => void {
   const listener = (_e: unknown, data: T) => cb(data)
@@ -64,6 +64,11 @@ const api: Api = {
     get: () => ipcRenderer.invoke(IPC.aiGet),
     save: (keyName, apiKey, model, webSearch) => ipcRenderer.invoke(IPC.aiSave, keyName, apiKey, model, webSearch),
     onStatus: (cb) => subscribe<AiConnectorInfo>(IPC.aiStatusChanged, cb)
+  },
+  reports: {
+    last: () => ipcRenderer.invoke(IPC.reportsLast),
+    onNew: (cb) => subscribe<WorkflowReport>(IPC.reportsNew, cb),
+    openUrl: (url) => ipcRenderer.invoke(IPC.openExternal, url)
   },
   email: {
     get: () => ipcRenderer.invoke(IPC.emailGet),

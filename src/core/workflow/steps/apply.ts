@@ -23,6 +23,8 @@ export interface ApplyJob {
   label?: string
   /** Customised CV PDF to upload, or null if there is none. */
   cvPath: string | null
+  /** Called once with the result and its note / reason (used by the workflow report). */
+  onFinish?: (result: ApplyResult, details?: string) => void
 }
 
 export type ApplyResult = 'submitted' | 'needs_user' | 'cannot_apply' | 'failed' | 'stopped'
@@ -415,6 +417,11 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     app.end(result === 'submitted' ? 'done' : result === 'stopped' ? 'stopped' : 'failed', {
       details: `${job.url}\nResult: ${result}${details ? `\n${details}` : ''}`
     })
+    try {
+      job.onFinish?.(result, details)
+    } catch {
+      /* the report must never break an application */
+    }
     return result
   }
 

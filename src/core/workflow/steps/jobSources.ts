@@ -117,6 +117,14 @@ function parseCompanies(output: string): Company[] {
   return [...byDomain.values()]
 }
 
+const foundListeners = new Set<(companies: Company[]) => void>()
+
+/** Fires each time "Identify job sources" succeeds, with its companies (used by the workflow report). */
+export function onJobSourcesFound(cb: (companies: Company[]) => void): () => void {
+  foundListeners.add(cb)
+  return () => foundListeners.delete(cb)
+}
+
 /** True when the Dashboard "Company name" field has companies (and the field is used in the entry data). */
 export const hasGivenCompanies = (values: EntryValues): boolean => !!values.COMPANIES && values.COMPANIES !== 'any'
 
@@ -148,6 +156,7 @@ export async function identifyJobSources(values: EntryValues, signal: AbortSigna
     const companies = parseCompanies(output)
     if (!companies.length) throw new Error('No companies with name + domain in the answer')
     logStore.add('data', `Job sources identified: ${companies.length} companies`, companies.map((c) => `${c.name} — ${c.domain} — ${c.careersUrl || 'no careers page'}`).join('\n'))
+    foundListeners.forEach((l) => l(companies))
     return companies
   } catch (err) {
     logStore.add('error', 'Could not read the AI answer', err instanceof Error ? err.message : String(err))

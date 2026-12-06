@@ -28,6 +28,7 @@ src/core/             Functionality (mostly stubs for now)
   browser/            Future browser automation
   cv/                 CV profile storage, candidate data, PDF rendering, generated CV library
   jobs/               Saved job adverts found by the Job Search stage
+  reports/            Workflow run reports (built per run, saved to <storage>/reports)
   ai/                 Future AI API client
   email/              Email connector: IMAP mailbox (Gmail, Outlook, ...) link + inbox sync
   gmail/              Future Gmail verification-code reader
@@ -40,7 +41,7 @@ src/ui/               Design only
   styles/index.css    Tailwind + theme colors
   features/
     loading/          Startup loading screen
-    dashboard/        Search form + workflow controls
+    dashboard/        Search form + workflow controls + last run report
     logs/             Live log list
     browser/          Embedded browser + address bar + action banner
     cv/               CV profile form
