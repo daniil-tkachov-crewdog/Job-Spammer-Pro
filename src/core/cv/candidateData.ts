@@ -24,6 +24,8 @@ export async function getCandidateData(forCv = false): Promise<CandidateData> {
   for (const k of ['name', 'phone', 'email', 'linkedin', 'location', 'nationality', 'education', 'certificates', 'languages'] as const) {
     if (use[k] && profile[k]?.trim()) out[k] = profile[k].trim()
   }
+  const skills = (profile.skills ?? []).map((s) => s.trim()).filter(Boolean)
+  if (use.skills && skills.length) out.skills = skills
   const expKeys = CANDIDATE_FIELD_OPTIONS.map((o) => o.value).filter((k) => (EXP_KEYS as readonly string[]).includes(k) && use[k])
   const experience = profile.experience
     .map((e) => {

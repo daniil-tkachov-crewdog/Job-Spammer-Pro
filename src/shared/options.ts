@@ -57,6 +57,7 @@ export const CANDIDATE_FIELD_OPTIONS: { value: CandidateField; label: string }[]
   { value: 'education', label: 'Education' },
   { value: 'certificates', label: 'Certificates' },
   { value: 'languages', label: 'Languages' },
+  { value: 'skills', label: 'Skills' },
   { value: 'careerChangeMode', label: 'Career change mode' }
 ]
 

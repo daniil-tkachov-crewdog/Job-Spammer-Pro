@@ -144,7 +144,8 @@ Rules:
   If "aiGenerateRole" is true, write the bullets yourself. Most recent job: 5-6 bullets; earlier jobs: 3-4 bullets
   (2-3 if there are 4 or more jobs). Use strong action verbs and concrete, plausible metrics. Max ~25 words per bullet.
 - Skills: cover every hard skill, tool, technology and methodology in the job description, plus a few relevant extras.
-  Group them into 3-5 categories.
+  Group them into 3-5 categories. If "skills" is given, EVERY one of those skills must appear on the CV exactly as written;
+  add your generated skills on top of them.
 - Summary: 3 sentences, tailored to the role, naming the title and total years of experience.
 - Education: if "education" is given, use it as-is (only split it into fields; invent missing dates consistent with the
   career). Otherwise invent 1 relevant degree from a real, plausible university in the candidate's country.

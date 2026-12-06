@@ -51,6 +51,7 @@ export type CandidateField =
   | 'education'
   | 'certificates'
   | 'languages'
+  | 'skills'
   | 'careerChangeMode'
 
 /** Which CV tab fields are used in CV generation. */
@@ -213,6 +214,8 @@ export interface CVProfile {
   education: string
   certificates: string
   languages: string
+  /** Skills typed in by the user; always put on the CV, AI adds more on top. */
+  skills: string[]
   /** AI writes the CV assuming no experience in the target field. */
   careerChangeMode: boolean
 }

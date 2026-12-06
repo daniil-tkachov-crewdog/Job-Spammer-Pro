@@ -1,7 +1,7 @@
 // CV screen: user's base profile (contacts, experience blocks, education, certificates, languages,
 // career change mode) used to generate CVs.
 import { useEffect, useState } from 'react'
-import { Check, HelpCircle, Plus, Save, Trash2 } from 'lucide-react'
+import { Check, HelpCircle, Plus, Save, Trash2, X } from 'lucide-react'
 import TextField from '../../components/TextField'
 import TextArea from '../../components/TextArea'
 import Switch from '../../components/Switch'
@@ -33,6 +33,7 @@ const EMPTY: CVProfile = {
   education: '',
   certificates: '',
   languages: '',
+  skills: [],
   careerChangeMode: true
 }
 const REQUIRED: TextKey[] = ['name', 'phone']
@@ -45,6 +46,7 @@ export default function CVScreen() {
   const [profile, setProfile] = useState<CVProfile>(EMPTY)
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [saved, setSaved] = useState(false)
+  const [skill, setSkill] = useState('')
 
   useEffect(() => {
     // Merge with defaults so profiles saved before new fields existed still load.
@@ -78,6 +80,14 @@ export default function CVScreen() {
     update({ experience: profile.experience.filter((_, j) => j !== i) })
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith('jobTitle'))))
   }
+
+  const addSkill = () => {
+    const s = skill.trim()
+    if (!s) return
+    if (!profile.skills.some((x) => x.toLowerCase() === s.toLowerCase())) update({ skills: [...profile.skills, s] })
+    setSkill('')
+  }
+  const removeSkill = (i: number) => update({ skills: profile.skills.filter((_, j) => j !== i) })
 
   const save = async () => {
     const missing: Record<string, string> = Object.fromEntries(REQUIRED.filter((k) => !profile[k].trim()).map((k) => [k, 'Required']))
@@ -143,6 +153,39 @@ export default function CVScreen() {
         >
           <Plus size={16} /> Add previous company
         </button>
+      </div>
+
+      <h2 className="mb-3 mt-8 text-lg font-semibold">Skills</h2>
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6">
+        <p className="text-sm text-muted">Every skill you add goes on the CV. AI adds more skills on top for each job.</p>
+        <div
+          className="flex items-end gap-3"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              addSkill()
+            }
+          }}
+        >
+          <div className="flex-1">
+            <TextField label="Skill" value={skill} onChange={setSkill} placeholder="e.g. Project management" />
+          </div>
+          <Button icon={<Plus size={16} />} onClick={addSkill} disabled={!skill.trim()}>
+            Add
+          </Button>
+        </div>
+        {profile.skills.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {profile.skills.map((s, i) => (
+              <span key={s} className="flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-sm">
+                {s}
+                <button type="button" onClick={() => removeSkill(i)} className="text-muted hover:text-danger" aria-label={`Remove ${s}`}>
+                  <X size={14} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-8 flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">

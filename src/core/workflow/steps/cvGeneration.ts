@@ -165,8 +165,16 @@ export async function generateCv(job: JobAdvert, signal: AbortSignal, checkpoint
     }
     step3.end('done')
     // LinkedIn goes on the CV exactly as given in the CV tab (if ticked in "Get candidate's data"), not via the AI.
-    const linkedin = (JSON.parse(candidate.json) as { linkedin?: unknown }).linkedin
+    const given = JSON.parse(candidate.json) as { linkedin?: unknown; skills?: unknown }
+    const linkedin = given.linkedin
     if (typeof linkedin === 'string' && linkedin.trim()) cv.personal.linkedin = linkedin.trim()
+    // Skills typed in the CV tab always go on the CV: any the AI left out are added to the first category.
+    const onCv = new Set(cv.skills.flatMap((s) => s.items.map((i) => i.toLowerCase())))
+    const missingSkills = asList(given.skills).map(asStr).filter((s) => s && !onCv.has(s.toLowerCase()))
+    if (missingSkills.length) {
+      if (cv.skills.length) cv.skills[0].items.unshift(...missingSkills)
+      else cv.skills.push({ category: 'Skills', items: missingSkills })
+    }
 
     // 4. Generate the PDF and save it.
     if (!(await checkpoint())) return null
