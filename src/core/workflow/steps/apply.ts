@@ -31,10 +31,21 @@ export type ApplyResult = 'submitted' | 'needs_user' | 'cannot_apply' | 'failed'
 
 /** Most form pages the AI may go through for one application. */
 const MAX_PAGES = 20
-/** Same page (same fields and values) seen this many times, in a row or in a loop = stuck. */
+// Stuck handling, in order: 1. read the FULL page (all text + every clickable element) and try again,
+// 2. still stuck → ask the user for help in the Browser tab, then carry on.
+/** Same page (same fields and values) seen this many times, in a row or in a loop = stuck → full page read. */
+const STUCK_PAGE = 2
+/** …and this many times (even with the full page read) = ask the user for help. */
 const MAX_SAME_PAGE = 3
-/** The same action on the same field failing this many times = the form cannot be filled. */
+/** The same action on the same field failing this many times = stuck → full page read. */
+const STUCK_ACTION_FAILURES = 2
+/** …and this many times = ask the user for help. */
 const MAX_SAME_ACTION_FAILURES = 3
+/** Page text sent to the AI: normal / full page read. */
+const PAGE_TEXT_CHARS = 1_500
+const FULL_PAGE_TEXT_CHARS = 15_000
+/** Extra clickable elements (custom radios, option cards, labels…) added in a full page read, per frame. */
+const MAX_CLICKABLES = 150
 const MAX_AI_FAILURES = 2
 const MAX_USER_WAITS = 3
 const LOAD_TIMEOUT_MS = 120_000
@@ -51,8 +62,9 @@ const SKIP_FRAME = /recaptcha|hcaptcha|challenges\.cloudflare|turnstile|doublecl
 const ELEMENTS = `input, textarea, select, button, a, [role=button], [role=combobox], [role=option], [role=radio], [role=checkbox], [role=switch], [role=menuitem], [contenteditable=true]`
 
 // Runs in one frame: tags every form field / button with data-jsp-id and describes them as text.
-const SNAPSHOT_JS = (frame: number, main: boolean): string => `(() => {
-  const F = ${frame}, MAIN = ${main}, MAX = 200
+// FULL (stuck mode): all of the page text, hidden custom radios / checkboxes, and every other clickable element.
+const SNAPSHOT_JS = (frame: number, main: boolean, full: boolean): string => `(() => {
+  const F = ${frame}, MAIN = ${main}, FULL = ${full}, MAX = 200
   for (const el of document.querySelectorAll('[data-jsp-id]')) el.removeAttribute('data-jsp-id')
   const clean = (s, n = 120) => String(s || '').replace(/\\s+/g, ' ').trim().slice(0, n)
   const shown = (el) => {
@@ -108,7 +120,7 @@ const SNAPSHOT_JS = (frame: number, main: boolean): string => `(() => {
     if (tag === 'input' && type === 'hidden') continue
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue
     const lbl = el.labels && el.labels[0]
-    const visible = shown(el) || (tag === 'input' && (type === 'file' || ((type === 'radio' || type === 'checkbox') && shown(lbl))))
+    const visible = shown(el) || (tag === 'input' && (type === 'file' || ((type === 'radio' || type === 'checkbox') && (shown(lbl) || (FULL && shown(el.parentElement))))))
     if (!visible) continue
     let kind, label, details = []
     if (tag === 'a' || ((tag === 'button' || role === 'button' || role === 'menuitem' || type === 'submit' || type === 'button') && tag !== 'select')) {
@@ -150,6 +162,26 @@ const SNAPSHOT_JS = (frame: number, main: boolean): string => `(() => {
     el.setAttribute('data-jsp-id', id)
     fields.push({ id, kind, label: clean(label), details: details.join('; ') })
   }
+  if (FULL) {
+    // Custom controls built from divs / spans / labels: anything that looks clickable and is not a field already.
+    let extra = 0
+    const tagged = (e) => e.closest('[data-jsp-id]') || e.querySelector('[data-jsp-id]')
+    for (const el of document.querySelectorAll('label, li, div, span, p, td, [onclick], [tabindex]')) {
+      if (extra >= ${MAX_CLICKABLES}) break
+      if (!shown(el) || tagged(el)) continue
+      const pointer = getComputedStyle(el).cursor === 'pointer'
+      if (!pointer && !el.hasAttribute('onclick') && !(el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1') && el.tagName !== 'LABEL') continue
+      // Only the innermost clickable element.
+      if ([...el.children].some((c) => shown(c) && getComputedStyle(c).cursor === 'pointer' && clean(c.innerText))) continue
+      const label = clean(el.innerText, 150)
+      if (!label) continue
+      const q = questionOf(el)
+      const id = 'f' + F + 'e' + n++
+      el.setAttribute('data-jsp-id', id)
+      fields.push({ id, kind: 'clickable', label, details: q && q !== label ? 'question: "' + q + '"' : '' })
+      extra++
+    }
+  }
   const visibleText = (sel, max) => [...document.querySelectorAll(sel)].filter(shown).map((e) => clean(e.innerText, 150)).filter(Boolean).slice(0, max)
   const captcha = [...document.querySelectorAll('iframe')].some((f) => {
     const src = f.src || ''
@@ -161,7 +193,7 @@ const SNAPSHOT_JS = (frame: number, main: boolean): string => `(() => {
     title: document.title,
     headings: MAIN ? visibleText('h1, h2, h3', 8) : [],
     errors: visibleText('[role=alert], .error, .errors, .invalid-feedback, .field-error, [class*="error-message"], [class*="errorMessage"]', 10),
-    text: MAIN ? clean(document.body ? document.body.innerText : '', 1500) : '',
+    text: MAIN || FULL ? clean(document.body ? document.body.innerText : '', FULL ? ${FULL_PAGE_TEXT_CHARS} : ${PAGE_TEXT_CHARS}) : '',
     captcha,
     fields
   }
@@ -262,13 +294,25 @@ interface PageSnapshot {
   signature: string
 }
 
-type AiAction = { type: 'fill' | 'select' | 'check' | 'upload_cv' | 'click'; id: string; value?: unknown }
+type AiAction = { type: 'fill' | 'select' | 'check' | 'choose' | 'upload_cv' | 'click'; id: string; value?: unknown }
 
 interface AiAnswer {
   status: 'continue' | 'submitted' | 'needs_user' | 'cannot_apply'
   note: string
   actions: AiAction[]
 }
+
+/** Added to the prompt in stuck mode (also when the user has their own saved prompt). */
+const STUCK_NOTE = `
+
+STUCK MODE: the earlier tries did not get past this page. This time you get the FULL page text and every clickable element
+("clickable" = custom radio buttons, option cards, labels, list items…).
+- Read the whole page text: find every question that is not answered yet (especially required "*" ones) and every error message.
+- Answer each question. Opinion / personality / scenario questions have no wrong answer: pick the best fitting option.
+- If a radio / checkbox cannot be ticked with "check", use {"type": "choose", "id": "..."} on the option's own
+  "clickable" element (its text is the option). "choose" does not leave the page, so several may come before the final "click".
+- Then end with ONE "click" on the button that moves forward.
+- If you truly cannot get past this page, return status "needs_user" and say what the user must do in "note".`
 
 const msg = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -289,18 +333,20 @@ async function settle(signal: AbortSignal): Promise<void> {
   }
 }
 
-/** Reads the current page: every frame's fields, plus headings / errors / text of the main frame. */
-async function readPage(): Promise<PageSnapshot> {
+/** Reads the current page: every frame's fields, plus headings / errors / text of the main frame. `full` = stuck mode. */
+async function readPage(full = false): Promise<PageSnapshot> {
   const frames = (await browserController.frames()).filter((f) => !SKIP_FRAME.test(f.url))
   const frameOf = new Map<string, WebFrameMain>()
   const fields: Field[] = []
   const errors: string[] = []
+  const frameTexts: string[] = []
   let main: FrameSnapshot | null = null
   let captcha = false
   for (const [i, frame] of frames.entries()) {
-    const snap = (await frame.executeJavaScript(SNAPSHOT_JS(i, i === 0)).catch(() => null)) as FrameSnapshot | null
+    const snap = (await frame.executeJavaScript(SNAPSHOT_JS(i, i === 0, full)).catch(() => null)) as FrameSnapshot | null
     if (!snap) continue
     if (i === 0) main = snap
+    else if (full && snap.text) frameTexts.push(`Frame ${i} text: ${snap.text}`)
     captcha ||= snap.captcha
     errors.push(...snap.errors)
     for (const f of snap.fields) {
@@ -316,9 +362,11 @@ async function readPage(): Promise<PageSnapshot> {
     `Headings: ${main?.headings.join(' | ') || '—'}`,
     `Error messages: ${[...new Set(errors)].join(' | ') || 'none'}`,
     `Visible captcha: ${captcha ? 'yes' : 'no'}`,
-    `Page text (start): ${main?.text || '—'}`
+    `Page text (${full ? 'full' : 'start'}): ${main?.text || '—'}`,
+    ...frameTexts
   ].join('\n')
-  const signature = url + '\n' + fields.map((f) => `${f.kind}|${f.label}|${f.details}`).join('\n')
+  // Extra clickables of a full read are left out, so a full read of the same page has the same signature.
+  const signature = url + '\n' + fields.filter((f) => f.kind !== 'clickable').map((f) => `${f.kind}|${f.label}|${f.details}`).join('\n')
   return { url, page, fields, frameOf, captcha, signature }
 }
 
@@ -333,7 +381,7 @@ function parseAnswer(output: string): AiAnswer {
     throw new Error(`Unknown status in AI answer: ${String(status)}`)
   }
   const actions = (Array.isArray(data.actions) ? data.actions : []).filter(
-    (a): a is AiAction => !!a && typeof a.id === 'string' && ['fill', 'select', 'check', 'upload_cv', 'click'].includes(a.type)
+    (a): a is AiAction => !!a && typeof a.id === 'string' && ['fill', 'select', 'check', 'choose', 'upload_cv', 'click'].includes(a.type)
   )
   // Nothing may run after a click: it can leave the page.
   const firstClick = actions.findIndex((a) => a.type === 'click')
@@ -403,6 +451,11 @@ async function act(a: AiAction, snap: PageSnapshot, job: ApplyJob, signal: Abort
       await browserController.sleep(1_500, signal) // let the site process / parse the file
       return `uploaded CV into ${name}`
     }
+    case 'choose': {
+      await run('click')
+      logStore.add('apply', `Chose ${name}`, snap.url)
+      return `chose ${name}`
+    }
     case 'click': {
       await run('click')
       logStore.add('apply', `Clicked ${name}`, snap.url)
@@ -467,6 +520,38 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
     const actionFailures = new Map<string, number>()
     let aiFailures = 0
     let userWaits = 0
+    /** Stuck mode: read the full page next time. */
+    let full = false
+
+    /** Shows the "action required" banner and waits. 'done' = carry on, 'stopped' = workflow stopped, 'limit' = asked too often. */
+    const askUser = async (note: string, url: string): Promise<'done' | 'stopped' | 'limit'> => {
+      if (++userWaits > MAX_USER_WAITS) return 'limit'
+      const message = `Action required: ${note} — click Done when finished`
+      logStore.add('action-required', `${message}${who}`, url)
+      const ok = await browserController.waitForUser(message, async () => (await browserController.url()) !== url, signal)
+      if (!ok) return 'stopped'
+      logStore.add('apply', `User action done — continuing${who}`, await browserController.url())
+      // A fresh start on whatever page the user left.
+      pageSeen.clear()
+      actionFailures.clear()
+      full = false
+      await settle(signal)
+      return 'done'
+    }
+    /** Stuck even with the full page read: asks the user for help. Returns a result to finish with, or null to carry on. */
+    const stuckHelp = async (reason: string, url: string, pageNo: number): Promise<ApplyResult | null> => {
+      logStore.add('error', `Application stuck${who}`, `${reason}\n${url}`)
+      const r = await askUser(`the app is stuck (${reason}) — please finish this page in the Browser tab`, url)
+      if (r === 'stopped') return finish('stopped')
+      if (r === 'limit') return finish('needs_user', `Stuck: ${reason}`)
+      history.push(`page ${pageNo}: the app was stuck (${reason}); the user finished the page`)
+      return null
+    }
+    const goFull = (reason: string, url: string): void => {
+      if (full) return
+      full = true
+      logStore.add('apply', `Stuck — reading the full page and every clickable element${who}`, `${reason}\n${url}`)
+    }
 
     for (let pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
       if (!(await checkpoint())) return finish('stopped')
@@ -474,33 +559,39 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       const read = logStore.task('apply', `Step: Fill up the forms — page ${pageNo}${who}`)
       let snap: PageSnapshot
       try {
-        snap = await readPage()
+        snap = await readPage(full)
+        const seen = (pageSeen.get(snap.signature) ?? 0) + 1
+        pageSeen.set(snap.signature, seen)
+        if (seen >= MAX_SAME_PAGE && full) {
+          read.end('failed')
+          const r = await stuckHelp(`the same page came back ${seen} times`, snap.url, pageNo)
+          if (r) return r
+          continue
+        }
+        if (seen >= STUCK_PAGE && !full) {
+          goFull(`the same page came back ${seen} times`, snap.url)
+          snap = await readPage(true)
+        }
       } catch (err) {
         read.end('failed')
         logStore.add('error', `Could not read the application page${who}`, msg(err))
         return finish('failed', msg(err))
       }
-      read.end('done', { details: `${snap.url}\n${snap.fields.length} fields and buttons read` })
-      logStore.add('data', `Page ${pageNo}: ${snap.fields.length} fields${who}`, `${snap.page}\n\n${snap.fields.map(fieldLine).join('\n') || 'No fields'}`)
+      read.end('done', { details: `${snap.url}\n${snap.fields.length} fields and buttons read${full ? ' (full page read)' : ''}` })
+      logStore.add('data', `Page ${pageNo}: ${snap.fields.length} fields${full ? ' (full page read)' : ''}${who}`, `${snap.page}\n\n${snap.fields.map(fieldLine).join('\n') || 'No fields'}`)
 
-      const seen = (pageSeen.get(snap.signature) ?? 0) + 1
-      pageSeen.set(snap.signature, seen)
-      if (seen >= MAX_SAME_PAGE) {
-        logStore.add('error', `Application stuck on the same page${who}`, `The same page came back ${seen} times\n${snap.url}`)
-        return finish('failed', 'Stuck on the same page')
-      }
-
-      const prompt = fillTemplate(template, {
-        JOB_URL: job.url,
-        TODAY: new Date().toISOString().slice(0, 10),
-        CANDIDATE_DATA: candidate,
-        PERSONAL_INFO: personal,
-        CV_FILE: job.cvPath ? basename(job.cvPath) : 'none',
-        HISTORY: history.slice(-MAX_HISTORY_LINES).join('\n') || 'none',
-        PAGE: snap.page,
-        FIELDS: snap.fields.map(fieldLine).join('\n') || 'No fields'
-      })
-      const ai = logStore.task('ai', `AI task: fill application page ${pageNo}${who}`, prompt)
+      const prompt =
+        fillTemplate(template, {
+          JOB_URL: job.url,
+          TODAY: new Date().toISOString().slice(0, 10),
+          CANDIDATE_DATA: candidate,
+          PERSONAL_INFO: personal,
+          CV_FILE: job.cvPath ? basename(job.cvPath) : 'none',
+          HISTORY: history.slice(-MAX_HISTORY_LINES).join('\n') || 'none',
+          PAGE: snap.page,
+          FIELDS: snap.fields.map(fieldLine).join('\n') || 'No fields'
+        }) + (full ? STUCK_NOTE : '')
+      const ai = logStore.task('ai', `AI task: fill application page ${pageNo}${full ? ' (full page read)' : ''}${who}`, prompt)
       let answer: AiAnswer
       try {
         const res = await aiClient.ask(prompt, signal)
@@ -529,25 +620,25 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
       }
 
       if (answer.status === 'needs_user') {
-        if (++userWaits > MAX_USER_WAITS) return finish('needs_user', answer.note)
-        const message = `Action required: ${answer.note || 'please finish this step in the Browser tab'} — click Done when finished`
-        logStore.add('action-required', message, snap.url)
-        const startUrl = snap.url
-        const ok = await browserController.waitForUser(message, async () => (await browserController.url()) !== startUrl, signal)
-        if (!ok) return finish('stopped')
-        logStore.add('apply', `User action done — continuing${who}`, await browserController.url())
+        const r = await askUser(answer.note || 'please finish this step in the Browser tab', snap.url)
+        if (r === 'stopped') return finish('stopped')
+        if (r === 'limit') return finish('needs_user', answer.note)
         history.push(`page ${pageNo}: the user did: ${answer.note}`)
-        await settle(signal)
         continue
       }
 
       // continue: do the actions, the last one usually moves to the next page.
       if (!answer.actions.length) {
         logStore.add('error', `AI gave no actions for page ${pageNo}${who}`, answer.note)
+        if (full) {
+          const r = await stuckHelp('the AI found nothing to do on this page', snap.url, pageNo)
+          if (r) return r
+        } else goFull('the AI found nothing to do', snap.url)
         continue
       }
       logStore.add('apply', `Page ${pageNo}: ${answer.actions.length} actions${who}`, answer.note)
       const done: string[] = []
+      let stuck = ''
       for (const a of answer.actions) {
         if (!(await checkpoint())) return finish('stopped')
         try {
@@ -562,12 +653,18 @@ export async function applyToJob(job: ApplyJob, signal: AbortSignal, checkpoint:
           const fails = (actionFailures.get(key) ?? 0) + 1
           actionFailures.set(key, fails)
           if (fails >= MAX_SAME_ACTION_FAILURES) {
-            logStore.add('error', `Application cannot go through${who}`, `"${a.type}" on "${label}" failed ${fails} times: ${msg(err)}\n${snap.url}`)
-            return finish('failed', `Cannot ${a.type} "${label}": ${msg(err)}`)
+            stuck = `"${a.type}" on "${label}" failed ${fails} times: ${msg(err)}`
+            break
           }
+          if (fails >= STUCK_ACTION_FAILURES) goFull(`"${a.type}" on "${label}" failed ${fails} times`, snap.url)
         }
       }
       history.push(`page ${pageNo}: ${done.join('; ')}`)
+      if (stuck) {
+        const r = await stuckHelp(stuck, snap.url, pageNo)
+        if (r) return r
+        continue
+      }
       await settle(signal)
     }
 

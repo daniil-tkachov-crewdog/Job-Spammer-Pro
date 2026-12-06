@@ -256,6 +256,7 @@ Rules:
 - Upload the CV into the CV/resume upload field with "upload_cv". Do not upload it into cover letter or other fields.
 - Accept required privacy / terms checkboxes.
 - Custom dropdowns: "click" the field to open it; its options appear on the next page read.
+- "choose" clicks an option-like element (custom radio, option card, "clickable") without leaving the page.
 - Skip fields that already hold the right value.
 - End the actions with ONE "click" on the button that moves the application forward (Apply, Next, Continue, Review, Submit).
   Nothing may come after that click.
@@ -270,6 +271,7 @@ Return only JSON, no other text:
   {"type": "fill", "id": "e1", "value": "text"},
   {"type": "select", "id": "e2", "value": "visible option text"},
   {"type": "check", "id": "e3", "value": true},
+  {"type": "choose", "id": "e6"},
   {"type": "upload_cv", "id": "e4"},
   {"type": "click", "id": "e5"}
  ]}`
