@@ -27,7 +27,7 @@ export interface SearchCriteria {
 }
 
 /** Job Search stage branch chosen on the Dashboard. */
-export type SearchProcess = 'scripted' | 'ai'
+export type SearchProcess = 'scripted' | 'ai' | 'database'
 
 /** Dashboard fields the user can include in / exclude from the job search. */
 export type EntryField = Exclude<keyof SearchCriteria, 'companyCount' | 'searchProcess' | 'jobTitles'>
@@ -302,6 +302,32 @@ export interface EmailConnectorInfo {
 }
 
 /** The API exposed to the UI by the preload bridge as `window.api`. */
+/** One website in the Database tab, with the links scraped from its career page. */
+export interface DbEntry {
+  id: string
+  type: JobSource
+  name: string
+  /** Main domain, e.g. company.com */
+  domain: string
+  careersUrl: string
+  /** Every link found on the career page at the last sync. */
+  jobs: string[]
+  /** Frozen entries are skipped by Sync (and by the search). */
+  frozen: boolean
+  addedAt: number
+  lastSyncedAt: number | null
+  /** Why the last scrape failed, if it did. */
+  lastError?: string
+}
+
+export type DbEntryInput = Pick<DbEntry, 'type' | 'name' | 'domain' | 'careersUrl'>
+
+export interface DbState {
+  entries: DbEntry[]
+  /** Ids of entries being scraped right now. */
+  syncing: string[]
+}
+
 export interface Api {
   workflow: {
     /** Runs one workflow per job title in criteria.jobTitles, one after another. */
@@ -376,6 +402,8 @@ export interface Api {
     /** `apiKey` empty = keep the saved key and only update the name / model / re-test. */
     save(keyName: string, apiKey: string, model: string, webSearch: boolean): Promise<AiConnectorInfo>
     onStatus(cb: (info: AiConnectorInfo) => void): () => void
+    /** Dashboard "Suggest job titles": 3–5 other names of the same job(s). Rejects with the error message. */
+    suggestJobTitles(titles: string[]): Promise<string[]>
   }
   reports: {
     /** The latest saved workflow report, or null. */
@@ -394,5 +422,15 @@ export interface Api {
     sync(): Promise<EmailConnectorInfo>
     disconnect(): Promise<EmailConnectorInfo>
     onStatus(cb: (info: EmailConnectorInfo) => void): () => void
+  }
+  database: {
+    state(): Promise<DbState>
+    /** Saves the entries, then scrapes their career pages in the background. */
+    add(entries: DbEntryInput[]): Promise<void>
+    remove(ids: string[]): Promise<void>
+    setFrozen(ids: string[], frozen: boolean): Promise<void>
+    /** Re-scrapes every entry that is not frozen. */
+    sync(): Promise<void>
+    onChange(cb: (state: DbState) => void): () => void
   }
 }

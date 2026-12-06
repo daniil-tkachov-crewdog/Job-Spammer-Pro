@@ -2,7 +2,7 @@
 // This is the only place where the Electron layer talks to src/core.
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiModelSettings, CandidateDataSettings, CVProfile, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
+import type { AiModelSettings, CandidateDataSettings, CVProfile, DbEntryInput, EmailConnectorInput, EntryDataSettings, FilterStepSettings, FormFieldsSettings, JobSource, PdfCvSettings, PersonalInfo, SearchCriteria, WorkflowTextSetting } from '../shared/types'
 import { workflowController } from '../core/workflow/workflowController'
 import { logStore } from '../core/logs/logStore'
 import { cvStore } from '../core/cv/cvStore'
@@ -14,6 +14,8 @@ import { emailConnector } from '../core/email/emailConnector'
 import { workflowSettings } from '../core/workflow/workflowSettings'
 import { browserController } from '../core/browser/browserController'
 import { reportStore } from '../core/reports/reportStore'
+import { sourceDb } from '../core/database/sourceDb'
+import { suggestJobTitles } from '../core/ai/jobTitleSuggestions'
 
 let registered = false
 
@@ -29,6 +31,7 @@ export function registerIpc(win: BrowserWindow): void {
   emailConnector.onStatusChange((i) => !win.isDestroyed() && win.webContents.send(IPC.emailStatusChanged, i))
   workflowSettings.onJobSourceChange((s) => !win.isDestroyed() && win.webContents.send(IPC.jobSourceChanged, s))
   reportStore.onNew((r) => !win.isDestroyed() && win.webContents.send(IPC.reportsNew, r))
+  sourceDb.onChange((s) => !win.isDestroyed() && win.webContents.send(IPC.dbChanged, s))
 
   if (registered) return
   registered = true
@@ -95,4 +98,10 @@ export function registerIpc(win: BrowserWindow): void {
   ipcMain.handle(IPC.aiSave, (_e, name: string, key: string, model: string, webSearch: boolean) =>
     aiSettings.save(name, key, model, webSearch)
   )
+  ipcMain.handle(IPC.aiSuggestTitles, (_e, titles: string[]) => suggestJobTitles(titles))
+  ipcMain.handle(IPC.dbState, () => sourceDb.state())
+  ipcMain.handle(IPC.dbAdd, (_e, entries: DbEntryInput[]) => sourceDb.add(entries))
+  ipcMain.handle(IPC.dbRemove, (_e, ids: string[]) => sourceDb.remove(ids))
+  ipcMain.handle(IPC.dbFreeze, (_e, ids: string[], frozen: boolean) => sourceDb.setFrozen(ids, frozen))
+  ipcMain.handle(IPC.dbSync, () => sourceDb.sync())
 }

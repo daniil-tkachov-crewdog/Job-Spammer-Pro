@@ -46,6 +46,7 @@ export const IPC = {
   aiGet: 'ai:get',
   aiSave: 'ai:save',
   aiStatusChanged: 'ai:status-changed', // main → UI event
+  aiSuggestTitles: 'ai:suggest-titles',
   reportsLast: 'reports:last',
   reportsList: 'reports:list',
   reportsNew: 'reports:new', // main → UI event
@@ -54,5 +55,11 @@ export const IPC = {
   emailSave: 'email:save',
   emailSync: 'email:sync',
   emailDisconnect: 'email:disconnect',
-  emailStatusChanged: 'email:status-changed' // main → UI event
+  emailStatusChanged: 'email:status-changed', // main → UI event
+  dbState: 'database:state',
+  dbAdd: 'database:add',
+  dbRemove: 'database:remove',
+  dbFreeze: 'database:freeze',
+  dbSync: 'database:sync',
+  dbChanged: 'database:changed' // main → UI event
 } as const

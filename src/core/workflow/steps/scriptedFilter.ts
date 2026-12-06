@@ -45,9 +45,9 @@ const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 
 const JOB_URL_RE = /(job|career|vacanc|position|opening|role|recruit|hiring|opportunit)/i
-const JUNK_URL_RE =
+export const JUNK_URL_RE =
   /(terms|privacy|cookie|legal|polic|accessibility|sitemap|login|log-in|signin|sign-in|register|signup|sign-up|blog|news|press|investor|modern-slavery|contact|about-us)/i
-const FILE_RE = /\.(pdf|docx?|xlsx?|pptx?|zip|jpe?g|png|gif|svg|webp|ico|mp4|mp3|css|js|json|xml|rss|txt)$/i
+export const FILE_RE = /\.(pdf|docx?|xlsx?|pptx?|zip|jpe?g|png|gif|svg|webp|ico|mp4|mp3|css|js|json|xml|rss|txt)$/i
 const STOP_WORDS = new Set(['and', 'or', 'of', 'the', 'a', 'an', 'to', 'for', 'in', 'at', '&', '-', '/'])
 
 const URLS_FORMAT: JsonFormat = {
@@ -118,7 +118,7 @@ function decodeEntities(s: string): string {
     .replace(/&#(\d+);/g, (_m, n: string) => String.fromCharCode(Number(n)))
 }
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   return decodeEntities(
     html
       .replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' ')
@@ -128,7 +128,7 @@ function htmlToText(html: string): string {
     .trim()
 }
 
-function pageTitleOf(html: string): string {
+export function pageTitleOf(html: string): string {
   const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
   return m ? decodeEntities(m[1]).replace(/\s+/g, ' ').trim() : ''
 }
@@ -138,7 +138,7 @@ function hrefsOf(html: string): string[] {
 }
 
 /** Google's job data (schema.org JobPosting) from the page, if any. */
-function jobPostingOf(html: string): { title: string; location: string } | null {
+export function jobPostingOf(html: string): { title: string; location: string } | null {
   for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     let data: unknown
     try {
@@ -164,7 +164,7 @@ function jobPostingOf(html: string): { title: string; location: string } | null 
 }
 
 /** Index of the first job title word in the text if every meaningful title word is present, else -1. Empty title = 0. */
-function titleMatcher(jobTitle: string): (text: string) => number {
+export function titleMatcher(jobTitle: string): (text: string) => number {
   const words = jobTitle
     .toLowerCase()
     .split(/[\s,/&()-]+/)
@@ -185,7 +185,7 @@ function snippetOf(text: string, titleAt: (t: string) => number, chars: number):
 const used = (v: string | undefined): string => (v && v !== 'any' ? v : '')
 
 /** Runs `fn` over `items`, `limit` at a time. Stops starting new items once `signal` is aborted. */
-async function pool<T>(items: T[], limit: number, signal: AbortSignal, fn: (item: T) => Promise<void>): Promise<void> {
+export async function pool<T>(items: T[], limit: number, signal: AbortSignal, fn: (item: T) => Promise<void>): Promise<void> {
   let next = 0
   const worker = async (): Promise<void> => {
     while (next < items.length && !signal.aborted) await fn(items[next++])

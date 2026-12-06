@@ -1,4 +1,5 @@
-// Dashboard screen: search criteria form (job titles — each runs its own workflow, one after another — location, companies, job type, seniority, job search process) + workflow controls
+// Dashboard screen: search criteria form (job titles — each runs its own workflow, one after another — location, companies, job type, seniority,
+// job search process, where to look) + workflow controls
 // + the report of the latest workflow run.
 import { useEffect, useRef, useState } from 'react'
 import TextField from '../../components/TextField'
@@ -8,8 +9,9 @@ import ChipInput from '../../components/ChipInput'
 import CompanyCountField from './CompanyCountField'
 import WorkflowControls from './WorkflowControls'
 import WorkflowReport from './WorkflowReport'
-import { JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS, jobSourceWords } from '../../../shared/options'
-import type { SearchCriteria, SearchProcess } from '../../../shared/types'
+import JobTitleSuggestions from './JobTitleSuggestions'
+import { JOB_SOURCE_OPTIONS, JOB_TYPE_OPTIONS, SEARCH_PROCESS_OPTIONS, SENIORITY_OPTIONS, jobSourceAllowed, jobSourceWords } from '../../../shared/options'
+import type { JobSource, SearchCriteria, SearchProcess } from '../../../shared/types'
 import { api, useJobSource, useWorkflowStatus } from '../../hooks/useApi'
 
 const EMPTY: SearchCriteria = {
@@ -46,8 +48,12 @@ export default function DashboardScreen() {
 
   // A job title added while the workflow runs joins the running queue.
   const status = useWorkflowStatus()
-  // Settings → Workflow → "Where to look": agencies mode renames the company fields.
-  const [jobSource] = useJobSource()
+  // "Where to look" (same setting as Settings → Workflow): agencies / job boards rename the company fields.
+  const [jobSource, setJobSource] = useJobSource()
+  // Job boards are searched only with Database Search: another process falls back to Direct companies.
+  useEffect(() => {
+    if (loaded.current && !jobSourceAllowed(jobSource, criteria.searchProcess)) setJobSource('companies')
+  }, [jobSource, criteria.searchProcess])
   const w = jobSourceWords(jobSource)
   const setJobTitles = (titles: string[]) => {
     if (status !== 'idle') titles.filter((t) => !criteria.jobTitles.includes(t)).forEach((t) => void api.workflow.enqueue(t))
@@ -61,7 +67,10 @@ export default function DashboardScreen() {
       <ScreenHeader title="Dashboard" subtitle="Tell the app what to look for, then press Start." />
 
       <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6">
-        <ChipInput label="Job title" required values={criteria.jobTitles} onChange={setJobTitles} placeholder="e.g. Frontend Developer" />
+        <div className="flex flex-col gap-2">
+          <ChipInput label="Job title" required values={criteria.jobTitles} onChange={setJobTitles} placeholder="e.g. Frontend Developer" />
+          <JobTitleSuggestions titles={criteria.jobTitles} onAdd={(t) => setJobTitles([...criteria.jobTitles, t])} />
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <TextField label="Location" required value={criteria.location} onChange={(v) => set('location', v)} placeholder="e.g. London, UK" />
@@ -95,6 +104,21 @@ export default function DashboardScreen() {
               {SEARCH_PROCESS_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm text-muted">Where to look</span>
+            <select
+              value={jobSource}
+              onChange={(e) => setJobSource(e.target.value as JobSource)}
+              className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+            >
+              {JOB_SOURCE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value} disabled={!jobSourceAllowed(o.value, criteria.searchProcess)}>
+                  {o.label}
+                  {jobSourceAllowed(o.value, criteria.searchProcess) ? '' : ' (Database Search only)'}
                 </option>
               ))}
             </select>

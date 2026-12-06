@@ -1,6 +1,7 @@
 // Workflow settings screen: shows the 3 workflow phases (Job Search, CV Generation, Application)
 // with their settings and step-by-step flow. Each step has a settings icon that opens its settings pop-up.
-// "Where to look" is one choice (companies or recruitment agencies); agencies change step 2 of the Search Flow.
+// "Where to look" is one choice (companies, recruitment agencies or job boards); agencies change step 2 of the Search Flow.
+// Job Search Process = Database Search shows the Database flow (job boards are searched only this way).
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Settings } from 'lucide-react'
 import ScreenHeader from '../../components/ScreenHeader'
@@ -13,7 +14,7 @@ import FormFieldsSettings from './FormFieldsSettings'
 import FilterSettings from './FilterSettings'
 import TextSettingEditor from './TextSettingEditor'
 import { api, useJobSource } from '../../hooks/useApi'
-import { JOB_SOURCE_OPTIONS, SEARCH_PROCESS_OPTIONS } from '../../../shared/options'
+import { JOB_SOURCE_OPTIONS, jobSourceAllowed, searchProcessLabel } from '../../../shared/options'
 import type { JobSource, SearchProcess } from '../../../shared/types'
 
 const ENTRY_DATA_STEP = 'Get the entry data'
@@ -46,6 +47,14 @@ const scriptedSearchSteps = (sourcesStep: string) => [
   SCRIPTED_FILTER_STEP,
   SCRIPTED_VERIFY_STEP,
   'Save the job advert pages'
+]
+
+/** Steps of the "Database Search" Job Search Process (Dashboard choice): no AI. */
+const DATABASE_SEARCH_STEPS = [
+  ENTRY_DATA_STEP,
+  'Get the Database data (non-frozen entries of the "Where to look" type)',
+  'Filter out unsuitable jobs: job title, location, seniority, job type (script only, no AI)',
+  'Verify the job is live (the page opens in the Browser tab with no errors)'
 ]
 
 const CV_STEPS = [
@@ -180,6 +189,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
     api.dashboard.load().then((saved) => setSearchProcess(saved?.searchProcess ?? 'ai'))
   }, [])
 
+
   return (
     <div className="mx-auto max-w-3xl p-8">
       <ScreenHeader
@@ -204,8 +214,9 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
                   className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
                 >
                   {JOB_SOURCE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value} disabled={o.disabled}>
+                    <option key={o.value} value={o.value} disabled={o.disabled || !jobSourceAllowed(o.value, searchProcess)}>
                       {o.label}
+                      {jobSourceAllowed(o.value, searchProcess) ? '' : ' (Database Search only)'}
                     </option>
                   ))}
                 </select>
@@ -214,7 +225,7 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm text-muted">Job Search Process</span>
                 <div className="flex h-10 items-center rounded-lg border border-border bg-surface-2 px-3 text-sm">
-                  {SEARCH_PROCESS_OPTIONS.find((o) => o.value === searchProcess)?.label}
+                  {searchProcessLabel(searchProcess)}
                 </div>
                 <span className="text-xs text-muted">Change it on the Dashboard.</span>
               </div>
@@ -223,7 +234,9 @@ export default function WorkflowSettings({ onBack }: { onBack: () => void }) {
           <SubBlock title="Search Flow">
             <StepList
               steps={
-                searchProcess === 'scripted'
+                searchProcess === 'database'
+                  ? DATABASE_SEARCH_STEPS
+                  : searchProcess === 'scripted'
                   ? scriptedSearchSteps(source === 'agencies' ? SCRIPTED_AGENCY_SOURCES_STEP : SCRIPTED_JOB_SOURCES_STEP)
                   : searchSteps(source === 'agencies' ? AGENCY_SOURCES_STEP : JOB_SOURCES_STEP)
               }

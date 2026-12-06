@@ -59,6 +59,23 @@ export const browserController = {
     await Promise.race([load, timeout])
   },
 
+  /**
+   * Opens `url` like `navigate` and returns the HTTP status of the final page (0 if unknown).
+   * Throws if the page cannot be loaded (DNS, connection, SSL errors or timeout).
+   */
+  async navigateWithStatus(url: string, timeoutMs = LOAD_TIMEOUT_MS): Promise<number> {
+    const w = await ready()
+    let code = 0
+    const onNav = (_e: unknown, _url: string, httpResponseCode: number) => (code = httpResponseCode)
+    w.on('did-navigate', onNav)
+    try {
+      await browserController.navigate(url, timeoutMs)
+    } finally {
+      w.removeListener('did-navigate', onNav)
+    }
+    return code
+  },
+
   /** Runs JavaScript in the current page and returns its result. */
   async run<T>(code: string): Promise<T> {
     return (await ready()).executeJavaScript(code) as Promise<T>
