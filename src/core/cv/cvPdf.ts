@@ -3,7 +3,8 @@
 import { BrowserWindow } from 'electron'
 
 export interface CvContent {
-  personal: { name: string; phone: string; email: string; location: string; nationality: string }
+  /** linkedin is not from the AI: it is copied from the candidate's data as given. */
+  personal: { name: string; phone: string; email: string; location: string; nationality: string; linkedin?: string }
   title: string
   summary: string
   skills: { category: string; items: string[] }[]
@@ -28,7 +29,12 @@ const section = (title: string, body: string): string => (body ? `<section><h2>$
 
 function toHtml(cv: CvContent): string {
   const p = cv.personal
-  const contact = join([p.phone, p.email, p.location, p.nationality], ' · ')
+  const linkedin = (p.linkedin ?? '').trim()
+  const linkedinHref = /^https?:\/\//i.test(linkedin) ? linkedin : `https://${linkedin}`
+  const linkedinText = linkedin.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '')
+  const contact = [join([p.phone, p.email], ' · '), linkedin ? `<a href="${esc(linkedinHref)}">${esc(linkedinText)}</a>` : '', join([p.location, p.nationality], ' · ')]
+    .filter(Boolean)
+    .join(' · ')
 
   const skills = cv.skills
     .filter((s) => s.items.length)
@@ -70,6 +76,7 @@ function toHtml(cv: CvContent): string {
     h1 { margin: 0; font-size: 20pt; letter-spacing: 0.5pt; }
     .headline { margin-top: 2pt; font-size: 12pt; color: #2b4a7a; font-weight: 600; }
     .contact { margin-top: 3pt; font-size: 9.5pt; color: #444; }
+    .contact a { color: inherit; text-decoration: none; }
     section { margin-top: 8pt; }
     h2 { margin: 0 0 4pt; padding-bottom: 2pt; font-size: 11pt; text-transform: uppercase; letter-spacing: 0.8pt; color: #2b4a7a; border-bottom: 1px solid #2b4a7a; }
     p { margin: 0 0 3pt; }

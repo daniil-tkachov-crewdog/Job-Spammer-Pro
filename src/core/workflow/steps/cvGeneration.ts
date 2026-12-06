@@ -164,6 +164,9 @@ export async function generateCv(job: JobAdvert, signal: AbortSignal, checkpoint
       return fail(step3, 'AI task failed: Customise the CV', err)
     }
     step3.end('done')
+    // LinkedIn goes on the CV exactly as given in the CV tab (if ticked in "Get candidate's data"), not via the AI.
+    const linkedin = (JSON.parse(candidate.json) as { linkedin?: unknown }).linkedin
+    if (typeof linkedin === 'string' && linkedin.trim()) cv.personal.linkedin = linkedin.trim()
 
     // 4. Generate the PDF and save it.
     if (!(await checkpoint())) return null
