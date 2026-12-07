@@ -3,7 +3,7 @@
 // window and the rendered links are read. Pages are followed only on the career page's host, the company domain
 // and other hosts the career page links to with a job-looking path (e.g. the company's job system); junk pages (terms, privacy…) are not
 // followed. All links are returned once (duplicates removed).
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, session } from 'electron'
 
 const FETCH_TIMEOUT_MS = 20_000
 const BROWSER_TIMEOUT_MS = 30_000
@@ -39,9 +39,18 @@ function cleanLinks(hrefs: string[], base: string): string[] {
   return [...out]
 }
 
+/** Thrown when a link is a file (vCard, PDF, JSON…), not a web page: never opened in the browser. */
+class NotAPageError extends Error {}
+
 async function viaGet(url: string): Promise<string[]> {
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const type = res.headers.get('content-type') ?? ''
+  const disposition = res.headers.get('content-disposition') ?? ''
+  if ((type && !/html/i.test(type)) || /attachment/i.test(disposition)) {
+    void res.body?.cancel()
+    throw new NotAPageError(`not a web page (${type || 'download'})`)
+  }
   const html = await res.text()
   const hrefs: string[] = []
   const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
@@ -49,8 +58,24 @@ async function viaGet(url: string): Promise<string[]> {
   return cleanLinks(hrefs, res.url || url)
 }
 
+/** Separate browser session for the scraper: any download it triggers is cancelled silently (no Save dialog). */
+let scraperSession: Electron.Session | null = null
+function getScraperSession(): Electron.Session {
+  if (!scraperSession) {
+    scraperSession = session.fromPartition('database-scraper')
+    scraperSession.on('will-download', (e, item) => {
+      e.preventDefault()
+      item.cancel()
+    })
+  }
+  return scraperSession
+}
+
 async function viaBrowser(url: string): Promise<string[]> {
-  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
+  const win = new BrowserWindow({
+    show: false,
+    webPreferences: { session: getScraperSession(), sandbox: true, contextIsolation: true, nodeIntegration: false }
+  })
   try {
     win.webContents.setAudioMuted(true)
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -73,6 +98,7 @@ async function pageLinks(url: string, allowBrowser: boolean): Promise<{ links: s
   try {
     links = await viaGet(url)
   } catch (err) {
+    if (err instanceof NotAPageError) return { links: [], browser: false }
     getError = err
   }
   if (links.length >= MIN_LINKS || !allowBrowser) {
@@ -95,7 +121,7 @@ const MAX_PAGES = 300
 const MAX_BROWSER_PAGES = 30
 const CRAWL_CONCURRENCY = 6
 const JUNK_RE =
-  /(terms|privacy|cookie|legal|polic|accessibility|login|log-in|signin|sign-in|register|signup|sign-up|blog|news|press|investor|modern-slavery|contact|about)/i
+  /(\/api\/|vcard|\.vcf|download|terms|privacy|cookie|legal|polic|accessibility|login|log-in|signin|sign-in|register|signup|sign-up|blog|news|press|investor|modern-slavery|contact|about)/i
 
 const JOB_PATH_RE = /(job|career|vacanc|position|opening|role|recruit|hiring|opportunit|apply)/i
 const SOCIAL_RE = /(^|\.)(facebook|instagram|twitter|x|youtube|tiktok|linkedin|pinterest|threads|reddit|medium|github)\.(com|net)$/i
