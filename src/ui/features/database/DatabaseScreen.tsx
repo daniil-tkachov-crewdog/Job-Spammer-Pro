@@ -23,7 +23,7 @@ function LinkCell({ url }: { url: string }) {
 }
 
 export default function DatabaseScreen() {
-  const [state, setState] = useState<DbState>({ entries: [], syncing: [] })
+  const [state, setState] = useState<DbState>({ entries: [], syncing: [], active: [] })
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [adding, setAdding] = useState(false)
@@ -42,6 +42,7 @@ export default function DatabaseScreen() {
 
   const rows = useMemo(() => state.entries.filter((e) => filter === 'all' || e.type === filter), [state.entries, filter])
   const syncing = new Set(state.syncing)
+  const active = new Set(state.active ?? [])
   const chosen = state.entries.filter((e) => selected.has(e.id))
   const allFrozen = chosen.length > 0 && chosen.every((e) => e.frozen)
   const allTicked = rows.length > 0 && rows.every((r) => selected.has(r.id))
@@ -136,10 +137,12 @@ export default function DatabaseScreen() {
                   <LinkCell url={e.careersUrl} />
                 </td>
                 <td className="px-3 py-3">
-                  {syncing.has(e.id) ? (
+                  {active.has(e.id) ? (
                     <span className="flex items-center gap-1.5 text-muted">
                       <Loader2 size={14} className="animate-spin" /> Scraping…
                     </span>
+                  ) : syncing.has(e.id) ? (
+                    <span className="text-muted">Queued</span>
                   ) : e.lastError && !e.jobs.length ? (
                     <span className="text-danger" title={e.lastError}>
                       Failed

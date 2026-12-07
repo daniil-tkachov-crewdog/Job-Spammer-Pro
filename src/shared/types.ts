@@ -356,8 +356,10 @@ export type DbEntryInput = Pick<DbEntry, 'type' | 'name' | 'domain' | 'careersUr
 
 export interface DbState {
   entries: DbEntry[]
-  /** Ids of entries being scraped right now. */
+  /** Ids of entries being scraped or waiting to be scraped. */
   syncing: string[]
+  /** Ids of entries being scraped right now (the rest of `syncing` is queued). */
+  active: string[]
 }
 
 export interface Api {

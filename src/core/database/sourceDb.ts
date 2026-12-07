@@ -1,5 +1,5 @@
 // Database tab: hand-picked company / agency / job board websites and the links scraped from their career pages.
-// Saved to local storage; each entry keeps its own batch of links. Scraping runs one site at a time.
+// Saved to local storage; each entry keeps its own batch of links. Scraping runs a few sites at a time.
 import { randomUUID } from 'node:crypto'
 import { localStore } from '../storage/localStore'
 import { logStore } from '../logs/logStore'
@@ -32,39 +32,65 @@ async function update(fn: (entries: DbEntry[]) => DbEntry[]): Promise<void> {
   await emit()
 }
 
-/** Scrapes the given entries one by one (in the background), saving each one's links as soon as they are found. */
-function scrape(ids: string[]): void {
-  ids.forEach((id) => syncing.add(id))
-  void emit()
-  for (const id of ids) {
-    void enqueue(async () => {
-      const entry = (await read()).find((e) => e.id === id)
-      if (!entry) return
-      let links: string[] | null = null
-      let error: string | undefined
-      try {
-        const r = await scrapeCareerPage(entry.careersUrl, entry.domain)
-        links = r.links
-        logStore.add(
-          'data',
-          `Database: ${links.length} unique links found — ${entry.name}`,
-          `${entry.careersUrl}\n${r.pages} pages read (up to 3 levels deep), ${r.browserPages} in the browser, ${r.failedPages} failed`
-        )
-      } catch (err) {
-        error = err instanceof Error ? err.message : String(err)
-        logStore.add('data', `Database: could not read ${entry.careersUrl} (${error})`)
-      }
-      syncing.delete(id)
-      await update((all) =>
-        all.map((e) => (e.id === id ? { ...e, jobs: links ?? e.jobs, lastSyncedAt: Date.now(), lastError: error } : e))
-      )
-    }).finally(() => {
-      if (syncing.delete(id)) void emit()
-    })
+/** Websites scraped at the same time. */
+const PARALLEL_SCRAPES = 3
+/** Ids waiting for a free scraper slot. */
+const waiting: string[] = []
+const active = new Set<string>()
+
+async function scrapeOne(id: string): Promise<void> {
+  const entry = (await read()).find((e) => e.id === id)
+  if (!entry) return
+  let links: string[] | null = null
+  let error: string | undefined
+  logStore.add('data', `Database: scraping ${entry.name}`, entry.careersUrl)
+  try {
+    const r = await scrapeCareerPage(entry.careersUrl, entry.domain)
+    links = r.links
+    logStore.add(
+      'data',
+      `Database: ${links.length} unique links found — ${entry.name}`,
+      `${entry.careersUrl}\n${r.pages} pages read (up to 3 levels deep), ${r.browserPages} in the browser, ${r.failedPages} failed` +
+        (r.timedOut ? '\nTime limit reached: stopped early, links found so far kept' : '')
+    )
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err)
+    logStore.add('data', `Database: could not read ${entry.careersUrl} (${error})`)
+  }
+  await enqueue(() =>
+    update((all) => all.map((e) => (e.id === id ? { ...e, jobs: links ?? e.jobs, lastSyncedAt: Date.now(), lastError: error } : e)))
+  )
+}
+
+/** Starts waiting scrapes while there is a free slot. */
+function pump(): void {
+  while (active.size < PARALLEL_SCRAPES && waiting.length) {
+    const id = waiting.shift()!
+    active.add(id)
+    void emit()
+    void scrapeOne(id)
+      .catch(() => undefined)
+      .finally(() => {
+        active.delete(id)
+        syncing.delete(id)
+        void emit()
+        pump()
+      })
   }
 }
 
-/** Same career page = same key: no scheme, "www.", "#…", trailing "/" or letter case. */
+/** Queues the entries for scraping (in the background, a few at a time); each one's links are saved as soon as found. */
+function scrape(ids: string[]): void {
+  for (const id of ids) {
+    if (syncing.has(id)) continue
+    syncing.add(id)
+    waiting.push(id)
+  }
+  void emit()
+  pump()
+}
+
+/** Same page = same key: no scheme, "www.", "#…", trailing "/" or letter case. */
 function pageKey(url: string): string {
   try {
     const u = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`)
@@ -74,31 +100,24 @@ function pageKey(url: string): string {
   }
 }
 
-/** Removes entries with the same career page (keeps the oldest), and duplicate links inside each entry. */
+/** Duplicate = same company name, website and career page (letter case, "www.", "#…", trailing "/" ignored). */
+const entryKey = (e: Pick<DbEntry, 'name' | 'domain' | 'careersUrl'>): string =>
+  [e.name.trim().replace(/\s+/g, ' ').toLowerCase(), pageKey(e.domain), pageKey(e.careersUrl)].join('|')
+
+/** Removes duplicate entries (keeps the oldest). Decided from name + website + career page only; links are not read. */
 async function removeDuplicates(): Promise<void> {
   const all = await read()
   const seen = new Set<string>()
-  const removed: DbEntry[] = []
-  let linkDupes = 0
-  const kept = [...all]
-    .sort((a, b) => a.addedAt - b.addedAt)
-    .filter((e) => {
-      const k = pageKey(e.careersUrl)
-      if (seen.has(k)) return removed.push(e) < 0
-      seen.add(k)
-      return true
-    })
-    .map((e) => {
-      const jobs = [...new Map(e.jobs.map((j) => [j.replace(/#.*$/, '').replace(/\/$/, ''), j])).values()]
-      linkDupes += e.jobs.length - jobs.length
-      return jobs.length === e.jobs.length ? e : { ...e, jobs }
-    })
-  if (!removed.length && !linkDupes) return
-  const keptIds = new Set(kept.map((e) => e.id))
-  await localStore.write(KEY, all.filter((e) => keptIds.has(e.id)).map((e) => kept.find((k) => k.id === e.id)!))
-  if (removed.length)
-    logStore.add('data', `Database: ${removed.length} duplicate ${removed.length === 1 ? 'entry' : 'entries'} removed`, removed.map((e) => `${e.name} — ${e.careersUrl}`).join('\n'))
-  if (linkDupes) logStore.add('data', `Database: ${linkDupes} duplicate links removed`)
+  const removed = new Set<string>()
+  for (const e of [...all].sort((x, y) => x.addedAt - y.addedAt)) {
+    const k = entryKey(e)
+    if (seen.has(k)) removed.add(e.id)
+    else seen.add(k)
+  }
+  if (!removed.size) return
+  const gone = all.filter((e) => removed.has(e.id))
+  await localStore.write(KEY, all.filter((e) => !removed.has(e.id)))
+  logStore.add('data', `Database: ${gone.length} duplicate ${gone.length === 1 ? 'entry' : 'entries'} removed`, gone.map((e) => `${e.name} — ${e.domain} — ${e.careersUrl}`).join('\n'))
   await emit()
 }
 
@@ -110,17 +129,17 @@ export const sourceDb = {
       cleanedOnStart = true
       await enqueue(removeDuplicates)
     }
-    return { entries: await read(), syncing: [...syncing] }
+    return { entries: await read(), syncing: [...syncing], active: [...active] }
   },
 
   /** Saves new entries, then scrapes their career pages in the background. */
   async add(inputs: DbEntryInput[]): Promise<void> {
     const now = Date.now()
-    // Career pages already in the Database (or repeated in this batch) are not added again.
-    const seen = new Set((await read()).map((e) => pageKey(e.careersUrl)))
+    // Duplicates (same name + website + career page) of the Database or of this batch are dropped before any scraping.
+    const seen = new Set((await read()).map(entryKey))
     const skipped: DbEntryInput[] = []
     const fresh = inputs.filter((i) => {
-      const k = pageKey(i.careersUrl)
+      const k = entryKey(i)
       if (seen.has(k)) return skipped.push(i) < 0
       seen.add(k)
       return true

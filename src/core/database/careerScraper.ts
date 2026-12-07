@@ -6,8 +6,8 @@
 import { BrowserWindow, session } from 'electron'
 
 const FETCH_TIMEOUT_MS = 20_000
-const BROWSER_TIMEOUT_MS = 30_000
-const RENDER_WAIT_MS = 3_000
+const BROWSER_TIMEOUT_MS = 20_000
+const RENDER_WAIT_MS = 2_000
 /** Fewer links than this from the plain HTML = probably a JavaScript page, so the browser is used. */
 const MIN_LINKS = 3
 const USER_AGENT =
@@ -118,7 +118,9 @@ async function pageLinks(url: string, allowBrowser: boolean): Promise<{ links: s
 const MAX_DEPTH = 3
 /** Safety caps per career page. */
 const MAX_PAGES = 300
-const MAX_BROWSER_PAGES = 30
+const MAX_BROWSER_PAGES = 10
+/** Time limit per career page: crawling stops and the links found so far are kept. */
+const MAX_SCRAPE_MS = 3 * 60_000
 const CRAWL_CONCURRENCY = 6
 const JUNK_RE =
   /(\/api\/|vcard|\.vcf|download|terms|privacy|cookie|legal|polic|accessibility|login|log-in|signin|sign-in|register|signup|sign-up|blog|news|press|investor|modern-slavery|contact|about)/i
@@ -142,6 +144,8 @@ export interface ScrapeResult {
   pages: number
   browserPages: number
   failedPages: number
+  /** True if the time limit stopped the crawl early. */
+  timedOut: boolean
 }
 
 /** Every link on the career page and up to 3 levels deeper, without duplicates. Throws only if the career page itself fails. */
@@ -159,6 +163,8 @@ export async function scrapeCareerPage(url: string, domain = ''): Promise<Scrape
     return fresh
   }
 
+  const deadline = Date.now() + MAX_SCRAPE_MS
+  let timedOut = false
   const company = domain.toLowerCase().replace(/^www\./, '')
   const startHost = hostOf(url)
   visited.add(dedupeKey(url))
@@ -176,13 +182,17 @@ export async function scrapeCareerPage(url: string, domain = ''): Promise<Scrape
   }
 
   let frontier = top.filter(followable)
-  for (let depth = 1; depth <= MAX_DEPTH && frontier.length && visited.size < MAX_PAGES; depth++) {
+  for (let depth = 1; depth <= MAX_DEPTH && frontier.length && visited.size < MAX_PAGES && !timedOut; depth++) {
     const level = frontier.slice(0, MAX_PAGES - visited.size)
     level.forEach((l) => visited.add(dedupeKey(l)))
     const next: string[] = []
     let i = 0
     const worker = async (): Promise<void> => {
       while (i < level.length) {
+        if (Date.now() > deadline) {
+          timedOut = true
+          return
+        }
         const page = level[i++]
         try {
           const r = await pageLinks(page, browserPages < MAX_BROWSER_PAGES)
@@ -197,5 +207,5 @@ export async function scrapeCareerPage(url: string, domain = ''): Promise<Scrape
     frontier = next.filter(followable)
   }
 
-  return { links: [...found.values()], pages: visited.size, browserPages, failedPages }
+  return { links: [...found.values()], pages: visited.size, browserPages, failedPages, timedOut }
 }
