@@ -1,18 +1,21 @@
-// "Add" pop-up of the Database tab: one row per website (type, name, main domain, career page); "Add more" adds rows.
+// "Add" pop-up of the Database tab. First screen: "Upload a file" or "Enter manually".
+// Manual: one row per website (type, name, main domain, career page); "Add more" adds rows.
+// File: a spreadsheet with 3 columns (company name, website, career page), see FileImport.
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, FileSpreadsheet, Keyboard, Plus, Trash2 } from 'lucide-react'
 import Modal from '../../components/Modal'
 import Button from '../../components/Button'
 import type { DbEntryInput, JobSource } from '../../../shared/types'
 import { DB_TYPE_OPTIONS } from './dbTypes'
+import FileImport from './FileImport'
 
 const INPUT = 'h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm outline-none focus:border-accent'
 
 const emptyRow = (type: JobSource): DbEntryInput => ({ type, name: '', domain: '', careersUrl: '' })
 
-const withScheme = (url: string) => (/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`)
+export const withScheme = (url: string) => (/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`)
 
-function validUrl(url: string): boolean {
+export function validUrl(url: string): boolean {
   try {
     const u = new URL(withScheme(url))
     return u.hostname.includes('.')
@@ -28,6 +31,7 @@ interface Props {
 }
 
 export default function AddSourcesModal({ defaultType, onClose, onAdd }: Props) {
+  const [mode, setMode] = useState<'choose' | 'manual' | 'file'>('choose')
   const [rows, setRows] = useState<DbEntryInput[]>([emptyRow(defaultType)])
   const [tried, setTried] = useState(false)
 
@@ -49,6 +53,42 @@ export default function AddSourcesModal({ defaultType, onClose, onAdd }: Props) 
   }
 
   const border = (bad: boolean) => (tried && bad ? 'border-danger' : 'border-border')
+
+  const back = (
+    <Button variant="secondary" icon={<ArrowLeft size={16} />} onClick={() => setMode('choose')}>
+      Back
+    </Button>
+  )
+
+  if (mode === 'choose')
+    return (
+      <Modal title="Add to database" onClose={onClose}>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { id: 'file' as const, icon: FileSpreadsheet, title: 'Upload a file', hint: 'Excel / CSV with 3 columns: name, website, career page' },
+            { id: 'manual' as const, icon: Keyboard, title: 'Enter manually', hint: 'Type or paste each website' }
+          ].map(({ id, icon: Icon, title, hint }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMode(id)}
+              className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface-2 p-6 text-center transition-colors hover:border-accent"
+            >
+              <Icon size={28} className="text-accent" />
+              <span className="text-sm font-medium">{title}</span>
+              <span className="text-xs text-muted">{hint}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+    )
+
+  if (mode === 'file')
+    return (
+      <Modal title="Upload a file" onClose={onClose} wide>
+        <FileImport defaultType={defaultType} onAdd={onAdd} back={back} />
+      </Modal>
+    )
 
   return (
     <Modal title="Add to database" onClose={onClose} wide>
@@ -94,9 +134,7 @@ export default function AddSourcesModal({ defaultType, onClose, onAdd }: Props) 
             Add more
           </Button>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
+            {back}
             <Button onClick={submit}>Add & scrape</Button>
           </div>
         </div>
