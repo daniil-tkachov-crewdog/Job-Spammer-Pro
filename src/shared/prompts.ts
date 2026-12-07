@@ -247,12 +247,16 @@ Rules:
 - Fill every required field and every field you can answer truthfully from the data above. Leave optional fields empty if the data has no answer.
 - Never invent contact details, dates, qualifications or employers. For a question the data does not answer,
   pick the most neutral option ("Prefer not to say" / "I do not wish to answer") if there is one; otherwise leave it.
+- Opinion, personality, motivation, preference or scenario questions ("Which trait do you align with?", "What motivates you?",
+  "What would you do?"): these have no right or wrong answer. Read the question and its options and pick the answer that best
+  fits the candidate and the job. Always answer them, especially when required. Free-text versions: write a short, positive answer.
 - Personal / diversity questions: answer only from the personal information above; if a field is missing, choose "Prefer not to say" if offered.
 - "How did you hear about us?" (or similar) when required: pick a random option from the ones offered (if it is a text field, write a plausible answer).
 - Yes/No eligibility questions (right to work, sponsorship, notice period, salary): answer only if the data clearly says; otherwise leave them and set status "needs_user".
 - Upload the CV into the CV/resume upload field with "upload_cv". Do not upload it into cover letter or other fields.
 - Accept required privacy / terms checkboxes.
 - Custom dropdowns: "click" the field to open it; its options appear on the next page read.
+- "choose" clicks an option-like element (custom radio, option card, "clickable") without leaving the page.
 - Skip fields that already hold the right value.
 - End the actions with ONE "click" on the button that moves the application forward (Apply, Next, Continue, Review, Submit).
   Nothing may come after that click.
@@ -267,6 +271,60 @@ Return only JSON, no other text:
   {"type": "fill", "id": "e1", "value": "text"},
   {"type": "select", "id": "e2", "value": "visible option text"},
   {"type": "check", "id": "e3", "value": true},
+  {"type": "choose", "id": "e6"},
   {"type": "upload_cv", "id": "e4"},
   {"type": "click", "id": "e5"}
  ]}`
+
+/**
+ * "Create an account": added to the "Fill up the forms" prompt when the step is on (not editable).
+ * {EMAIL} — the email address linked in Settings → Email Connector
+ * {PASSWORD} — a placeholder the app replaces with the real password (the AI never sees it)
+ */
+export const CREATE_ACCOUNT_NOTE_TEMPLATE = `
+
+CREATE AN ACCOUNT ("Create an account" step is on). These rules replace the rule about log-in / create-account pages:
+- Sign-up / register / log-in wall: create an account with email "{EMAIL}" and password {PASSWORD}.
+  Write exactly {PASSWORD} as the value of EVERY password and confirm-password field (the app puts the real password in).
+  Fill the other sign-up fields from the candidate data and accept the required terms.
+  If the page offers to apply as a guest / without an account, do that instead.
+- Never use "Sign in with Google / LinkedIn / Facebook / Apple / Microsoft" buttons.
+- The site says an account with this email already exists, or logging in with this email and password fails:
+  click "Forgot password" / "Reset password", enter the email and submit. Do not stop for this.
+- A new-password page (after a reset): write {PASSWORD} into the new password fields and submit.
+- Log in with "{EMAIL}" and {PASSWORD} whenever a log-in page appears after the account was created or its password was reset.
+- The site says it sent an email (verification code, confirmation / activation link, password reset link), or the page asks for
+  a code from an email: return status "await_email" with no actions and say in "note" what the email should contain.
+  The app reads the mailbox and adds the code, link or instructions to the history.
+- The history holds a verification code from the email: fill it into the code field (one character per box if it is split into
+  boxes) and click the button that confirms it. Follow any other instruction from the email that the history shows.
+- Once logged in / verified, if this page is not the application (e.g. a profile or dashboard page), use {"type": "open_job"} as
+  the last action: the app opens the job advert again and clicks its Apply button.
+- Set "account" when this page does an account step: "created" (sign-up form submitted), "password_reset" (new password set),
+  "logged_in" (logged in with the email and password). Otherwise leave it out.
+- Captcha: status "needs_user".
+- Allowed status also: "await_email". Allowed action also: {"type": "open_job", "id": ""}.
+- Extra JSON field: "account": "created" | "password_reset" | "logged_in" (only when it applies).`
+
+/**
+ * "Create an account": reads new emails and finds the verification code / link the website sent. Sent once per batch of new emails.
+ * {SITE} — URL of the page waiting for the email
+ * {EXPECTED} — what the page said the email contains
+ * {EMAILS} — the new emails (index, from, subject, received, text)
+ */
+export const VERIFY_EMAIL_PROMPT_TEMPLATE = `The app is creating an account (or resetting its password) on a website and waits for the email the website sent.
+Website page: {SITE}
+What the page said: {EXPECTED}
+
+New emails:
+{EMAILS}
+
+Find the email sent by this website for this step (match the sender, the company / site name and the subject). Ignore all other emails.
+From it take:
+- "code": the verification / one-time code, exactly as written, or "" if there is none.
+- "link": the one link to open to verify / confirm / activate the account or to reset the password, or "" if there is none.
+  Never pick unsubscribe, privacy, help, social media or tracking-only links.
+- "instructions": any other thing the email asks to do, in one short sentence, or "".
+
+Return only JSON, no other text:
+{"found": true | false, "email": <index of the email>, "code": "string", "link": "string", "instructions": "string"}`

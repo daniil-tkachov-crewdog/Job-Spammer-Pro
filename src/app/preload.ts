@@ -1,7 +1,7 @@
 // Preload bridge: exposes a small, safe `window.api` to the UI. The UI never touches Electron directly.
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc-channels'
-import type { AiConnectorInfo, Api, DbState, EmailConnectorInfo, CvFile, JobSource, LogEntry, WorkflowReport, WorkflowStatus } from '../shared/types'
+import type { AiConnectorInfo, Api, DbState, SiteAccount, EmailConnectorInfo, CvFile, JobSource, LogEntry, WorkflowReport, WorkflowStatus } from '../shared/types'
 
 function subscribe<T>(channel: string, cb: (data: T) => void): () => void {
   const listener = (_e: unknown, data: T) => cb(data)
@@ -61,7 +61,9 @@ const api: Api = {
     loadJobSource: () => ipcRenderer.invoke(IPC.jobSourceLoad),
     saveJobSource: (source) => ipcRenderer.invoke(IPC.jobSourceSave, source),
     onJobSource: (cb) => subscribe<JobSource>(IPC.jobSourceChanged, cb),
-    pickFolder: () => ipcRenderer.invoke(IPC.pickFolder)
+    pickFolder: () => ipcRenderer.invoke(IPC.pickFolder),
+    loadCreateAccount: () => ipcRenderer.invoke(IPC.createAccountLoad),
+    saveCreateAccount: (input) => ipcRenderer.invoke(IPC.createAccountSave, input)
   },
   browser: {
     onActionRequired: (cb) => subscribe<string | null>(IPC.browserActionRequired, cb),
@@ -85,6 +87,10 @@ const api: Api = {
     sync: () => ipcRenderer.invoke(IPC.emailSync),
     disconnect: () => ipcRenderer.invoke(IPC.emailDisconnect),
     onStatus: (cb) => subscribe<EmailConnectorInfo>(IPC.emailStatusChanged, cb)
+  },
+  accounts: {
+    list: () => ipcRenderer.invoke(IPC.accountsList),
+    onChange: (cb) => subscribe<SiteAccount[]>(IPC.accountsChanged, cb)
   },
   database: {
     state: () => ipcRenderer.invoke(IPC.dbState),

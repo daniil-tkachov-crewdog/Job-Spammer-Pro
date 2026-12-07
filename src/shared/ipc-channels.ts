@@ -40,6 +40,10 @@ export const IPC = {
   jobSourceLoad: 'workflow-settings:job-source:load',
   jobSourceSave: 'workflow-settings:job-source:save',
   jobSourceChanged: 'workflow-settings:job-source:changed', // main → UI event
+  createAccountLoad: 'workflow-settings:create-account:load',
+  createAccountSave: 'workflow-settings:create-account:save',
+  accountsList: 'accounts:list',
+  accountsChanged: 'accounts:changed', // main → UI event
   pickFolder: 'dialog:pick-folder',
   browserActionRequired: 'browser:action-required', // main → UI event
   browserActionDone: 'browser:action-done',
